@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Local-only capability set. No filesystem, shell, network or dialog plugin access is granted to the webview; all OS access goes through typed Rust commands.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}
