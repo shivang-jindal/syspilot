@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vite/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+.toolchains/
+.npm-cache/
+*.log
+.DS_Store
