@@ -434,6 +434,116 @@ fn format_bytes(bytes: u64) -> String {
 
 /// Optional, local-only Google sign-in. The ID token is verified directly with
 /// Google's tokeninfo endpoint. No data is sent to any SysPilot server.
+/// Local notification centre backed by the existing notification_history table.
+#[tauri::command(async)]
+pub fn export_metrics_csv(state: State<'_, AppState>, path: String) -> Result<ActionOutcome> {
+    let name = if path.trim().is_empty() { "syspilot-performance.csv".into() } else { path };
+    let dest = PathBuf::from(&name);
+    if dest.is_absolute() { return Err(AppError::InvalidArgument("Use a relative filename".into())); }
+    let file = dirs::document_dir().unwrap_or_else(|| PathBuf::from(".")).join(dest);
+    with_db(&state, |conn| {
+        let mut stmt = conn.prepare("SELECT captured_at,cpu_usage_percent,memory_used_bytes,memory_available_bytes,total_memory_bytes,net_rx_bytes_per_sec,net_tx_bytes_per_sec,uptime_seconds FROM performance_history ORDER BY captured_at")?;
+        let rows = stmt.query_map([], |r| Ok(format!("{},{},{},{},{},{},{},{}",
+            r.get::<_, String>(0)?, r.get::<_, f64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?,
+            r.get::<_, i64>(4)?, r.get::<_, i64>(5)?, r.get::<_, i64>(6)?, r.get::<_, i64>(7)?)))?;
+        let mut csv = String::from("timestamp,cpu_percent,memory_used_bytes,memory_available_bytes,total_memory_bytes,net_rx_bytes_per_sec,net_tx_bytes_per_sec,uptime_seconds\n");
+        for row in rows { csv.push_str(&row?); csv.push('\n'); }
+        fs::write(&file, csv)?;
+        Ok(())
+    })?;
+    Ok(ActionOutcome::ok(format!("Performance history exported to {}", file.display())))
+}
+
+#[tauri::command(async)]
+pub fn recycle_duplicates(state: State<'_, AppState>, paths: Vec<String>) -> Result<ActionOutcome> {
+    if paths.is_empty() { return Err(AppError::InvalidArgument("No duplicate copies selected".into())); }
+    if paths.len() > 500 { return Err(AppError::InvalidArgument("Too many files selected".into())); }
+    let (count, bytes) = scanner::recycle_selected(&paths)?;
+    let msg = format!("Moved {count} duplicate copy/copies ({}) to the Recycle Bin. The kept originals were not touched.", scanner::format_size(bytes));
+    log_event(&state, "info", "syspilot", "storage", &msg);
+    Ok(ActionOutcome::ok(msg))
+}
+
+#[tauri::command(async)]
+pub fn get_notifications(state: State<'_, AppState>, limit: usize) -> Result<Value> {
+    with_db(&state, |conn| {
+        let mut stmt = conn.prepare("SELECT id,created_at,kind,title,body,read FROM notification_history ORDER BY created_at DESC LIMIT ?1")?;
+        let rows = stmt.query_map([limit.min(200)], |r| Ok(json!({
+            "id": r.get::<_, i64>(0)?, "createdAt": r.get::<_, String>(1)?,
+            "kind": r.get::<_, String>(2)?, "title": r.get::<_, String>(3)?,
+            "body": r.get::<_, String>(4)?, "read": r.get::<_, i64>(5)? != 0,
+        })))?.collect::<std::result::Result<Vec<_>, _>>()?;
+        serde_json::to_value(rows).map_err(Into::into)
+    })
+}
+
+#[tauri::command(async)]
+pub fn mark_notification_read(state: State<'_, AppState>, id: i64) -> Result<ActionOutcome> {
+    with_db(&state, |conn| { conn.execute("UPDATE notification_history SET read=1 WHERE id=?1", rusqlite::params![id])?; Ok(()) })?;
+    Ok(ActionOutcome::ok("Marked as read".into()))
+}
+
+#[tauri::command(async)]
+pub fn clear_notifications(state: State<'_, AppState>) -> Result<ActionOutcome> {
+    with_db(&state, |conn| { conn.execute("DELETE FROM notification_history", [])?; Ok(()) })?;
+    Ok(ActionOutcome::ok("Notifications cleared".into()))
+}
+
+/// Refreshes notifications from real, local signals. Deduplicates unread titles.
+#[tauri::command(async)]
+pub fn refresh_notifications(state: State<'_, AppState>) -> Result<usize> {
+    if !state.settings.lock().map_err(|_| AppError::Other("settings lock poisoned".into()))?.notifications_enabled {
+        return Ok(0);
+    }
+    let adapter = platform::current_adapter();
+    let updates = adapter.update_status()?;
+    let security = adapter.security_overview()?;
+    let volumes = adapter.storage_volumes()?;
+    let metrics = adapter.performance_metrics()?;
+    let audit = get_audit_log(state.clone(), 50)?;
+    let audit_rows: Vec<Value> = serde_json::from_value(audit).unwrap_or_default();
+
+    let mut candidates: Vec<(&'static str, String, String)> = Vec::new();
+    let pending = updates.updates.iter().filter(|u| u.status == "pending").count();
+    let restart = matches!(updates.pending_restart, platform::SupportState::Available { value: true });
+    if restart {
+        candidates.push(("warning", "Restart required".into(), "Windows has a pending restart. SysPilot will not restart the device for you.".into()));
+    } else if pending > 0 {
+        candidates.push(("info", "Updates waiting".into(), format!("{pending} update(s) are available through the native update service.")));
+    }
+    let warnings = security.checks.iter().filter(|c| c.status == platform::SecurityStatus::Warning).count();
+    if warnings > 0 {
+        candidates.push(("warning", "Security warnings".into(), format!("{warnings} security signal(s) need a look in the Security Center.")));
+    }
+    let total: u64 = volumes.iter().map(|v| v.total_bytes).sum();
+    let free: u64 = volumes.iter().map(|v| v.available_bytes).sum();
+    if total > 0 && free as f64 / total as f64 * 100.0 < 15.0 {
+        candidates.push(("warning", "Low disk space".into(), "Less than 15% of drive space is free. Space Cleaner can show safe temporary files.".into()));
+    }
+    let failed = audit_rows.iter().filter(|a| a.get("success").and_then(Value::as_bool) == Some(false)).count();
+    if failed > 0 {
+        candidates.push(("info", "Failed actions".into(), format!("{failed} management action(s) failed recently. See Change Timeline.")));
+    }
+    if metrics.cpu_usage_percent > 90.0 {
+        candidates.push(("info", "High CPU usage".into(), format!("The processor is at {:.0}%. Check Processes for the busiest app.", metrics.cpu_usage_percent)));
+    }
+
+    let mut created = 0usize;
+    with_db(&state, |conn| {
+        for (kind, title, body) in candidates {
+            let exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM notification_history WHERE title=?1 AND read=0", rusqlite::params![title], |r| r.get(0))?;
+            if exists > 0 { continue; }
+            conn.execute(
+                "INSERT INTO notification_history (created_at, kind, title, body, read) VALUES (?1,?2,?3,?4,0)",
+                rusqlite::params![chrono::Utc::now().to_rfc3339(), kind, title, body])?;
+            created += 1;
+        }
+        Ok(())
+    })?;
+    Ok(created)
+}
+
 #[tauri::command(async)]
 pub fn verify_google_token(state: State<'_, AppState>, token: String) -> Result<Value> {
     let client_id = state.settings.lock().map_err(|_| AppError::Other("settings lock poisoned".into()))?
