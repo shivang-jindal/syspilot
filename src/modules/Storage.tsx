@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw, X, Play, Square } from 'lucide-react';
 import { api } from '@/lib/ipc';
 import { useAsync } from '@/lib/hooks';
-import { Card, EmptyState, ErrorState, Loading, ProgressBar, Select, SupportValue, formatBytes } from '@/components/ui';
+import { Badge, Card, Dialog, EmptyState, ErrorState, Loading, ProgressBar, Select, SupportValue, formatBytes } from '@/components/ui';
 import type { StorageScanResult } from '@/lib/types';
 
 export default function Storage() {
@@ -13,6 +13,9 @@ export default function Storage() {
   const [result, setResult] = useState<StorageScanResult | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [fileType, setFileType] = useState('all');
+  const [selectedDuplicates, setSelectedDuplicates] = useState<string[]>([]);
+  const [confirmDuplicates, setConfirmDuplicates] = useState(false);
+  const [dupBusy, setDupBusy] = useState(false);
 
   const startScan = async () => {
     if (!path.trim()) return;
@@ -38,6 +41,19 @@ export default function Storage() {
   const large = (result?.largeFiles ?? []).filter((f) => fileType === 'all' || f.path.toLowerCase().endsWith(fileType));
   const duplicates = result?.duplicates ?? [];
   const wasted = duplicates.reduce((sum, g) => sum + g.sizeBytes * Math.max(0, g.paths.length - 1), 0);
+
+  const cleanDuplicates = async () => {
+    setDupBusy(true);
+    try {
+      const r = await api.recycleDuplicates(selectedDuplicates);
+      setScanError(r.message);
+      setSelectedDuplicates([]);
+      setConfirmDuplicates(false);
+      setResult(null);
+      setJobId(null);
+    } catch (e) { setScanError(e instanceof Error ? e.message : String(e)); }
+    finally { setDupBusy(false); }
+  };
 
   return (
     <div>
@@ -97,10 +113,25 @@ export default function Storage() {
               {large.length === 0 && <EmptyState message="No large files found in this scan." />}
             </div>
             {duplicates.length > 0 && (
-              <div className="table-wrap" style={{ marginTop: 'var(--space-4)' }}>
-                <table className="data"><thead><tr><th>Duplicate group</th><th className="num">Each</th><th>Copies</th></tr></thead>
-                  <tbody>{duplicates.slice(0, 50).map((g) => <tr key={g.hash}><td className="mono">{g.paths[0]}</td><td className="num">{formatBytes(g.sizeBytes)}</td><td>{g.paths.length}</td></tr>)}</tbody>
-                </table>
+              <div style={{ marginTop: 'var(--space-4)' }}>
+                <div className="toolbar">
+                  <span className="kpi-sub">{duplicates.length} duplicate group(s) · {formatBytes(wasted)} reclaimable</span>
+                  <button className="btn sm danger" disabled={selectedDuplicates.length === 0} onClick={() => setConfirmDuplicates(true)}>Move selected copies to Recycle Bin</button>
+                </div>
+                <div className="table-wrap">
+                  <table className="data"><thead><tr><th>Keep</th><th>Duplicate copy</th><th className="num">Each</th><th>Copies</th></tr></thead>
+                    <tbody>{duplicates.slice(0, 50).flatMap((g) => g.paths.map((p, i) => (
+                      <tr key={`${g.hash}-${p}`}>
+                        <td>{i === 0 ? <Badge tone="success">kept</Badge> : (
+                          <input className="app-check" type="checkbox" aria-label={`Select duplicate ${p}`} checked={selectedDuplicates.includes(p)} onChange={(e) => setSelectedDuplicates(e.target.checked ? [...selectedDuplicates, p] : selectedDuplicates.filter((x) => x !== p))} />
+                        )}</td>
+                        <td className="mono">{p}</td>
+                        <td className="num">{formatBytes(g.sizeBytes)}</td>
+                        <td>{g.paths.length}</td>
+                      </tr>
+                    )))}</tbody>
+                  </table>
+                </div>
               </div>
             )}
           </>
@@ -120,6 +151,20 @@ export default function Storage() {
           </div>
         ))}
       </Card>
+
+      {confirmDuplicates && (
+        <Dialog
+          title="Move duplicate copies to the Recycle Bin?"
+          confirmLabel="Move to Recycle Bin"
+          danger
+          busy={dupBusy}
+          onClose={() => setConfirmDuplicates(false)}
+          onConfirm={cleanDuplicates}
+        >
+          <p><strong>{selectedDuplicates.length}</strong> duplicate copy/copies will be moved to the Recycle Bin. The first file in each group is always kept.</p>
+          <p className="kpi-sub">SysPilot only accepts paths from the scan you just ran, and nothing is permanently deleted — you can restore from the Recycle Bin.</p>
+        </Dialog>
+      )}
     </div>
   );
 }
