@@ -267,6 +267,15 @@ export interface AutomationTask {
   requiresConfirmation: boolean;
 }
 
+export interface NotificationItem {
+  id: number;
+  createdAt: string;
+  kind: 'info' | 'warning' | 'success' | 'danger';
+  title: string;
+  body: string;
+  read: boolean;
+}
+
 export interface GoogleProfile {
   provider: string;
   subject: string;
