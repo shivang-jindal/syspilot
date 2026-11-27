@@ -30,6 +30,29 @@ a { color: var(--accent); text-decoration: none; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); background-clip: content-box; }
 
+/* ---------- Command palette ---------- */
+.palette-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: grid; place-items: start center; padding-top: 12vh; }
+.palette { width: min(600px, calc(100vw - 40px)); background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+.palette-input { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.palette-input svg { color: var(--text-muted); flex: none; }
+.palette-input input { flex: 1; background: transparent; border: 0; outline: none; font-size: 14px; color: var(--text-primary); }
+.palette-list { max-height: 380px; overflow-y: auto; padding: var(--space-2); }
+.palette-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 9px 10px; border: 0; background: transparent; color: var(--text-secondary); text-align: left; font-size: 12.5px; }
+.palette-item.active, .palette-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.palette-item span:nth-child(2) { flex: 1; }
+
+/* ---------- Notification centre ---------- */
+.notif-bell { position: relative; }
+.notif-count { position: absolute; top: -5px; right: -5px; min-width: 15px; height: 15px; background: var(--accent); color: var(--bg-base); font-size: 9px; font-weight: 800; display: grid; place-items: center; border: 1px solid var(--bg-panel); }
+.notifications-panel { position: fixed; top: 58px; right: var(--space-6); width: 360px; max-width: calc(100vw - 40px); z-index: 50; background: var(--bg-panel); border: 1px solid var(--border-strong); box-shadow: 0 12px 36px rgba(0,0,0,.4); }
+.notifications-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.notifications-head > div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.notifications-list { max-height: 420px; overflow-y: auto; }
+.notification { display: grid; gap: 6px; padding: 12px var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.notification.unread { background: var(--bg-elevated); border-left: 2px solid var(--accent); }
+.notification-top { display: flex; justify-content: space-between; align-items: center; }
+.notification strong { font-size: 12.5px; }
+
 /* ---------- Mandatory sign-in gate ---------- */
 .signin-screen { height: 100vh; display: grid; place-content: center; justify-items: center; gap: var(--space-5); background: var(--bg-base); }
 .signin-card { width: min(440px, calc(100vw - 40px)); background: var(--bg-panel); border: 1px solid var(--border-strong); padding: var(--space-8); text-align: center; }
