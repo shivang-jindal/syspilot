@@ -78,6 +78,27 @@ export const EXPLANATIONS: Record<string, Explanation> = {
     good: 'Verified signals with no warnings.',
     bad: 'Warnings you have not reviewed.',
   },
+  palette: {
+    title: 'Command palette',
+    plain: 'Press Ctrl+K (or Cmd+K) to open a search box for every module and common action. Type a few letters, then press Enter.',
+    why: 'It lets you move around the app without using the mouse, which is faster and more accessible.',
+    good: 'The command you want appears in the first few results.',
+    bad: 'No results — try a module name such as "storage" or an action such as "theme".',
+  },
+  csv: {
+    title: 'Performance history export',
+    plain: 'The CSV button in Command Center saves the metrics collected on this device as a spreadsheet file in your Documents folder.',
+    why: 'It lets you keep your own records or open the data in another tool. Nothing is uploaded.',
+    good: 'A timestamped CSV you can open in Excel or any spreadsheet app.',
+    bad: 'No rows yet — metrics are collected while monitoring is running.',
+  },
+  notifications: {
+    title: 'Notification centre',
+    plain: 'The bell in the top bar collects short notes about things that need attention on this computer, such as a pending restart or low disk space.',
+    why: 'It keeps warnings in one place without popping up constantly. All notes are generated locally from readings on this device.',
+    good: 'No unread notes, or only useful information.',
+    bad: 'Warnings you have not reviewed yet.',
+  },
   signin: {
     title: 'Google sign-in gate',
     plain: 'SysPilot does not open its control center until Google confirms who you are. This protects the local settings and data on this device from casual access.',
