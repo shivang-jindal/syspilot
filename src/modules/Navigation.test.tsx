@@ -18,6 +18,8 @@ vi.mock('@/lib/ipc', () => ({
     getProcesses: vi.fn(), getStartupEntries: vi.fn(), getServices: vi.fn(), getInstalledApplications: vi.fn(),
     getStorageVolumes: vi.fn(), getHardwareInformation: vi.fn(), getNetworkInformation: vi.fn(), getUpdateStatus: vi.fn(),
     getSecurityOverview: vi.fn(), getDiagnosticEvents: vi.fn(), getAutomationTasks: vi.fn(), getAuditLog: vi.fn(), updateSettings: vi.fn(),
+    getNotifications: vi.fn().mockResolvedValue([]), refreshNotifications: vi.fn().mockResolvedValue(0),
+    markNotificationRead: vi.fn(), clearNotifications: vi.fn(),
   },
 }));
 
