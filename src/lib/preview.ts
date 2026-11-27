@@ -456,6 +456,14 @@ export function previewCall<T = unknown>(command: string, args: Record<string, u
       break;
     }
     case 'export_friendly_report': result = { success: true, message: 'Plain-English report written to Documents (preview)', requiresElevation: false }; break;
+    case 'export_metrics_csv': result = { success: true, message: 'Performance history exported (preview)', requiresElevation: false }; break;
+    case 'recycle_duplicates': result = { success: true, message: 'Duplicate copies moved to Recycle Bin (preview)', requiresElevation: false }; break;
+    case 'get_notifications': result = [
+      { id: 1, createdAt: iso(35), kind: 'warning', title: 'Restart required', body: 'Windows has a pending restart. SysPilot will not restart the device for you.', read: false },
+      { id: 2, createdAt: iso(180), kind: 'info', title: 'Updates waiting', body: '2 update(s) are available through the native update service.', read: false },
+    ]; break;
+    case 'refresh_notifications': result = 0; break;
+    case 'mark_notification_read': case 'clear_notifications': result = { success: true, message: 'Updated (preview)', requiresElevation: false }; break;
     case 'get_google_profile': result = null; break;
     case 'verify_google_token': result = { provider: 'google', subject: 'preview-user', email: 'user@example.com', name: 'Preview User', pictureUrl: null, signedInAt: iso(0) }; break;
     case 'sign_out_google': result = { success: true, message: 'Signed out (preview)', requiresElevation: false }; break;
