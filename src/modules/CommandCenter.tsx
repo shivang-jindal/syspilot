@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, Download } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { api } from '@/lib/ipc';
 import { useAsync } from '@/lib/hooks';
@@ -67,6 +67,10 @@ export default function CommandCenter({ refreshIntervalMs, paused, onRefreshChan
           <Select label="Speed units" value={units} onChange={setUnits} options={[
             { value: 'bytes', label: 'Bytes/s' }, { value: 'bits', label: 'Bits/s' },
           ]} />
+          <button className="btn sm" title="Export performance history as CSV" onClick={async () => {
+            try { const r = await api.exportMetricsCsv('syspilot-performance.csv'); window.alert(r.message); }
+            catch (e) { window.alert(e instanceof Error ? e.message : String(e)); }
+          }}><Download size={13} /> CSV</button>
           <button className="btn sm" title="Copy a plain-English summary of this machine" onClick={() => {
             const text = `${s.hostname} — ${s.osName} ${s.osVersion}\nCPU: ${s.cpuBrand} (${s.cpuCoresLogical} threads)\nMemory: ${s.totalMemoryBytes}\nUptime: ${formatUptime(s.uptimeSeconds)}`;
             void navigator.clipboard?.writeText(text);
