@@ -244,6 +244,7 @@ fn perform_scan(root: &Path, cancel: &AtomicBool, find_duplicates: bool) -> Stor
         .collect();
     type_breakdown.sort_by(|a, b| b.bytes.cmp(&a.bytes));
 
+    remember_scan_root(root);
     StorageScanResult {
         folders: vec![FolderSizeResult {
             path: root.display().to_string(), total_bytes, file_count, scanned_bytes: total_bytes,
@@ -301,33 +302,59 @@ pub fn junk_files() -> Vec<JunkFile> {
     out
 }
 
-/// Sends validated junk files to the Recycle Bin. No permanent delete is used.
-pub fn recycle_files(paths: &[String]) -> Result<(usize, u64)> {
-    let temp = std::env::temp_dir();
-    let app_logs = dirs::data_dir().map(|d| d.join("syspilot").join("logs"));
-    let mut clean = Vec::new();
-    let mut bytes = 0u64;
-    for raw in paths {
-        let p = PathBuf::from(raw);
-        if !p.is_absolute() || !p.is_file() { return Err(AppError::InvalidArgument("Only existing absolute file paths are allowed".into())); }
-        let allowed = p.starts_with(&temp) || app_logs.as_ref().map(|d| p.starts_with(d)).unwrap_or(false);
-        if !allowed { return Err(AppError::Permission("Refusing to clean a file outside temporary/log folders".into())); }
-        let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
-        clean.push(raw.clone());
-        bytes = bytes.saturating_add(size);
-    }
-    if clean.is_empty() { return Ok((0, 0)); }
-    let quoted: Vec<String> = clean.iter().map(|p| format!("'{}'", p.replace('\'', "''"))).collect();
+fn send_to_recycle_bin(paths: &[String]) -> Result<(usize, u64)> {
+    if paths.is_empty() { return Ok((0, 0)); }
+    let bytes: u64 = paths.iter().filter_map(|p| std::fs::metadata(p).ok().map(|m| m.len())).sum();
+    let quoted: Vec<String> = paths.iter().map(|p| format!("'{}'", p.replace('\'', "''"))).collect();
     let script = format!(
         "Add-Type -AssemblyName Microsoft.VisualBasic; @({}) | ForEach-Object {{ [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_, 'OnlyErrorDialogs', 'SendToRecycleBin') }}; 'OK'",
         quoted.join(","),
     );
     let out = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
     if out.status.success() && String::from_utf8_lossy(&out.stdout).contains("OK") {
-        Ok((clean.len(), bytes))
+        Ok((paths.len(), bytes))
     } else {
         Err(AppError::Other(String::from_utf8_lossy(&out.stderr).trim().to_string()))
     }
+}
+
+/// Sends validated junk files to the Recycle Bin. No permanent delete is used.
+pub fn recycle_files(paths: &[String]) -> Result<(usize, u64)> {
+    let temp = std::env::temp_dir();
+    let app_logs = dirs::data_dir().map(|d| d.join("syspilot").join("logs"));
+    let mut clean = Vec::new();
+    for raw in paths {
+        let p = PathBuf::from(raw);
+        if !p.is_absolute() || !p.is_file() { return Err(AppError::InvalidArgument("Only existing absolute file paths are allowed".into())); }
+        let allowed = p.starts_with(&temp) || app_logs.as_ref().map(|d| p.starts_with(d)).unwrap_or(false);
+        if !allowed { return Err(AppError::Permission("Refusing to clean a file outside temporary/log folders".into())); }
+        clean.push(raw.clone());
+    }
+    send_to_recycle_bin(&clean)
+}
+
+/// Remembers the root of the most recent scan so duplicate cleanup can only
+/// touch files that actually came from that scan.
+static LAST_SCAN_ROOT: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+
+pub fn remember_scan_root(root: &Path) {
+    let slot = LAST_SCAN_ROOT.get_or_init(|| Mutex::new(None));
+    if let Ok(mut s) = slot.lock() { *s = Some(root.to_path_buf()); }
+}
+
+/// Moves user-selected duplicate copies to the Recycle Bin, never the kept file.
+pub fn recycle_selected(paths: &[String]) -> Result<(usize, u64)> {
+    let slot = LAST_SCAN_ROOT.get_or_init(|| Mutex::new(None));
+    let root = slot.lock().ok().and_then(|s| s.clone())
+        .ok_or_else(|| AppError::InvalidArgument("Run a storage scan first".into()))?;
+    let mut clean = Vec::new();
+    for raw in paths {
+        let p = PathBuf::from(raw);
+        if !p.is_absolute() || !p.is_file() { return Err(AppError::InvalidArgument("Only existing absolute file paths are allowed".into())); }
+        if !p.starts_with(&root) { return Err(AppError::Permission("Refusing to touch a file outside the scanned folder".into())); }
+        clean.push(raw.clone());
+    }
+    send_to_recycle_bin(&clean)
 }
 
 #[derive(Debug, Clone, Serialize)]
