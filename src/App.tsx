@@ -28,6 +28,8 @@ import Automation from '@/modules/Automation';
 import Settings from '@/modules/Settings';
 import Account from '@/modules/Account';
 import SignIn from '@/modules/SignIn';
+import NotificationsPanel from '@/components/Notifications';
+import CommandPalette from '@/components/CommandPalette';
 import { initAuth } from '@/lib/firebase';
 import type { AuthUser } from '@/lib/firebase';
 
@@ -41,6 +43,9 @@ export default function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   // undefined = checking session, null = signed out, user = signed in.
   const [authUser, setAuthUser] = useState<AuthUser | null | undefined>(undefined);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [notifications, setNotifications] = useState<{ id: number; read: boolean }[]>([]);
 
   // Mandatory gate: nothing else is rendered until Firebase confirms a session.
   useEffect(() => {
@@ -79,16 +84,36 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        (document.querySelector('input[aria-label="Global search"]') as HTMLInputElement | null)?.focus();
+        setPaletteOpen((v) => !v);
       }
       if (e.key === '?' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         setActive('guide');
       }
     };
+    const openNotes = () => setNotificationsOpen(true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('syspilot:notifications', openNotes);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('syspilot:notifications', openNotes);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!authUser) return;
+    let active = true;
+    const refresh = async () => {
+      try {
+        await api.refreshNotifications();
+        const list = await api.getNotifications(50);
+        if (active) setNotifications(list);
+      } catch { /* notifications are advisory */ }
+    };
+    void refresh();
+    const id = window.setInterval(refresh, 60_000);
+    return () => { active = false; window.clearInterval(id); };
+  }, [authUser]);
 
   if (authUser === undefined) {
     return <div className="signin-screen"><div className="spinner" /><div className="kpi-sub">Checking your session…</div></div>;
@@ -163,8 +188,19 @@ export default function App() {
           onGlobalSearch={setGlobalSearch}
           onToggleTheme={toggleTheme}
           onTogglePause={togglePause}
+          onToggleNotifications={() => setNotificationsOpen((v) => !v)}
+          unread={notifications.filter((n) => !n.read).length}
         />
         <main className="workspace">{view()}</main>
+        {notificationsOpen && <NotificationsPanel onClose={() => setNotificationsOpen(false)} />}
+        {paletteOpen && (
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={(id) => setActive(id)}
+            onTheme={toggleTheme}
+            onPause={togglePause}
+          />
+        )}
       </div>
     </div>
   );
