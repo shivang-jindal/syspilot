@@ -86,7 +86,7 @@ function NavButton({ item, active, onSelect }: { item: NavEntry; active: string;
   );
 }
 
-export function TopBar({ title, system, settings, globalSearch, onGlobalSearch, onToggleTheme, onTogglePause }: {
+export function TopBar({ title, system, settings, globalSearch, onGlobalSearch, onToggleTheme, onTogglePause, onToggleNotifications, unread }: {
   title: string;
   system: SystemInformation | null;
   settings: AppSettings | null;
@@ -94,6 +94,8 @@ export function TopBar({ title, system, settings, globalSearch, onGlobalSearch, 
   onGlobalSearch: (v: string) => void;
   onToggleTheme: () => void;
   onTogglePause: () => void;
+  onToggleNotifications: () => void;
+  unread: number;
 }) {
   const effectiveTheme = settings?.theme === 'system'
     ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
@@ -113,7 +115,9 @@ export function TopBar({ title, system, settings, globalSearch, onGlobalSearch, 
       <button className="icon-btn" onClick={onToggleTheme} aria-label="Toggle theme" title="Toggle theme">
         {effectiveTheme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
       </button>
-      <button className="icon-btn" aria-label="Notifications" title="Notifications"><Bell size={16} /></button>
+      <button className="icon-btn notif-bell" onClick={onToggleNotifications} aria-label="Notifications" title="Notifications">
+        <Bell size={16} />{unread > 0 && <span className="notif-count">{unread > 9 ? '9+' : unread}</span>}
+      </button>
       <button className="icon-btn" aria-label="Settings" title="Settings" onClick={() => window.dispatchEvent(new CustomEvent('syspilot:navigate', { detail: 'settings' }))}><Settings size={16} /></button>
     </header>
   );
