@@ -109,6 +109,7 @@ export const api = {
   createSnapshot: (name: string) => call<ActionResult>('create_snapshot', { name }),
   restoreSnapshot: (id: string) => call<ActionResult>('restore_snapshot', { id }),
   deleteSnapshot: (id: string) => call<ActionResult>('delete_snapshot', { id }),
+  exportHtmlReport: (path: string) => call<ActionResult>('export_html_report', { path }),
   exportMetricsCsv: (path: string) => call<ActionResult>('export_metrics_csv', { path }),
   getNotifications: (limit: number) => call<NotificationItem[]>('get_notifications', { limit }),
   markNotificationRead: (id: number) => call<ActionResult>('mark_notification_read', { id }),
