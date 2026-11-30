@@ -456,6 +456,7 @@ export function previewCall<T = unknown>(command: string, args: Record<string, u
       break;
     }
     case 'export_friendly_report': result = { success: true, message: 'Plain-English report written to Documents (preview)', requiresElevation: false }; break;
+    case 'export_html_report': result = { success: true, message: 'HTML report written (preview)', requiresElevation: false }; break;
     case 'export_metrics_csv': result = { success: true, message: 'Performance history exported (preview)', requiresElevation: false }; break;
     case 'recycle_duplicates': result = { success: true, message: 'Duplicate copies moved to Recycle Bin (preview)', requiresElevation: false }; break;
     case 'get_notifications': result = [
