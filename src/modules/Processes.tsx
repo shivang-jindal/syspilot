@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Search, RefreshCw, X } from 'lucide-react';
 import { api } from '@/lib/ipc';
 import { useAsync } from '@/lib/hooks';
@@ -10,6 +10,7 @@ export default function Processes({ globalSearch }: { globalSearch: string }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<'cpu' | 'memory' | 'name'>('cpu');
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
+  const [viewMode, setViewMode] = useState<'table' | 'tree'>('table');
   const [selected, setSelected] = useState<ProcessInfo | null>(null);
   const [confirm, setConfirm] = useState<{ proc: ProcessInfo; force: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,40 @@ export default function Processes({ globalSearch }: { globalSearch: string }) {
   const topMemory = [...(data?.items ?? [])].sort((a, b) => b.memoryBytes - a.memoryBytes)[0];
   const protectedCount = (data?.items ?? []).filter((p) => p.isSystemCritical).length;
 
+  const [treeData, setTreeData] = useState<ProcessInfo[]>([]);
+  useEffect(() => {
+    if (viewMode !== 'tree') return;
+    let active = true;
+    api.getProcesses(1, 200, '').then((p) => { if (active) setTreeData(p.items); }).catch(() => {});
+    return () => { active = false; };
+  }, [viewMode, data]);
+
+  const childrenOf = (pid: number) => treeData.filter((p) => {
+    const parent = p.parentPid;
+    return parent.status === 'available' && parent.value === pid;
+  });
+  const roots = treeData.filter((p) => {
+    const parent = p.parentPid;
+    return parent.status !== 'available' || !treeData.some((x) => x.pid === parent.value);
+  });
+
+  const renderTree = (p: ProcessInfo, depth: number, seen: Set<number>): ReactNode => {
+    if (seen.has(p.pid)) return null;
+    const next = new Set(seen); next.add(p.pid);
+    return (
+      <div key={p.pid}>
+        <div className="tree-row" style={{ paddingLeft: 10 + depth * 18 }}>
+          <span>{depth > 0 ? '└ ' : ''}{p.name} {p.isSystemCritical && <Badge tone="muted">system</Badge>}</span>
+          <span className="mono">PID {p.pid}</span>
+          <span className="num">{p.cpuUsagePercent.toFixed(1)}%</span>
+          <span className="num">{formatBytes(p.memoryBytes)}</span>
+          <button className="btn sm ghost" onClick={() => setSelected(p)}>Details</button>
+        </div>
+        {childrenOf(p.pid).map((c) => renderTree(c, depth + 1, next))}
+      </div>
+    );
+  };
+
   return (
     <div>
       <div className="module-header">
@@ -56,6 +91,9 @@ export default function Processes({ globalSearch }: { globalSearch: string }) {
           { value: 'cpu', label: 'Sort: CPU' }, { value: 'memory', label: 'Sort: Memory' }, { value: 'name', label: 'Sort: Name' },
         ]} />
         <button className="btn sm" onClick={() => setSortDir(sortDir === 'desc' ? 'asc' : 'desc')}>{sortDir === 'desc' ? 'Descending' : 'Ascending'}</button>
+        <Select label="View mode" value={viewMode} onChange={(v) => setViewMode(v as typeof viewMode)} options={[
+          { value: 'table', label: 'Table view' }, { value: 'tree', label: 'Parent / child tree' },
+        ]} />
         <span className="kpi-sub">{data?.total ?? 0} processes</span>
       </div>
       <div className="summary-strip">
@@ -63,7 +101,11 @@ export default function Processes({ globalSearch }: { globalSearch: string }) {
         <span>Protected on this page: <strong>{protectedCount}</strong></span>
         <span>Showing page {page} · {rows.length} rows</span>
       </div>
-      {loading && !data ? <Loading /> : error ? <ErrorState message={error} onRetry={reload} /> : rows.length === 0 ? <EmptyState message="No processes match your search." /> : (
+      {loading && !data ? <Loading /> : error ? <ErrorState message={error} onRetry={reload} /> : viewMode === 'tree' ? (
+        <div className="table-wrap">
+          {roots.length === 0 ? <EmptyState message="No process tree data available." /> : roots.map((p) => renderTree(p, 0, new Set()))}
+        </div>
+      ) : rows.length === 0 ? <EmptyState message="No processes match your search." /> : (
         <>
           <div className="table-wrap">
             <table className="data">
