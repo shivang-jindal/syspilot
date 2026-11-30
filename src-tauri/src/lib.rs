@@ -59,6 +59,7 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::reset_settings,
+            commands::export_html_report,
             commands::export_metrics_csv,
             commands::recycle_duplicates,
             commands::get_notifications,
