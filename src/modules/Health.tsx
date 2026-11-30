@@ -89,6 +89,12 @@ export default function Health() {
         <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
           <button className="btn" disabled={busy} onClick={async () => {
             setBusy(true);
+            try { const r = await api.exportHtmlReport('syspilot-report.html'); window.alert(r.message); }
+            catch (e) { window.alert(e instanceof Error ? e.message : String(e)); }
+            finally { setBusy(false); }
+          }}>HTML report</button>
+          <button className="btn" disabled={busy} onClick={async () => {
+            setBusy(true);
             try { const r = await api.exportFriendlyReport('syspilot-report.md'); window.alert(r.message); }
             catch (e) { window.alert(e instanceof Error ? e.message : String(e)); }
             finally { setBusy(false); }
