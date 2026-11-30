@@ -14,6 +14,8 @@ export default function Privacy() {
   const [recommendation, setRecommendation] = useState('all');
   const [search, setSearch] = useState('');
   const [confirm, setConfirm] = useState<{ control: PrivacyControl; enable: boolean } | null>(null);
+  const [preset, setPreset] = useState<'balanced' | 'privacyFirst' | null>(null);
+  const [presetBusy, setPresetBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -35,6 +37,23 @@ export default function Privacy() {
     finally { setBusy(false); }
   };
 
+  const presetTargets = (data ?? []).filter((c) => !c.requiresElevation && (
+    preset === 'privacyFirst' ? c.recommendation === 'privacyFirst'
+      : ['privacyFirst', 'balanced'].includes(c.recommendation)
+  ));
+
+  const applyPreset = async () => {
+    setPresetBusy(true);
+    let done = 0;
+    for (const c of presetTargets) {
+      try { const r = await api.setPrivacyControl(c.id, true); if (r.success) done++; } catch { /* continue */ }
+    }
+    setMessage(`${done} privacy setting(s) applied. Admin-only settings were skipped.`);
+    setPreset(null);
+    await reload();
+    setPresetBusy(false);
+  };
+
   const restore = async (c: PrivacyControl) => {
     try { const r = await api.restorePrivacyControl(c.id); setMessage(r.message); await reload(); }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
@@ -47,7 +66,11 @@ export default function Privacy() {
           <h1 className="module-title">Privacy Center</h1>
           <p className="module-subtitle">Plain-English controls for what Windows shares about you</p>
         </div>
-        <button className="btn" onClick={reload}><RefreshCw size={14} /> Refresh status</button>
+        <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
+          <button className="btn" onClick={() => setPreset('balanced')}>Balanced preset</button>
+          <button className="btn" onClick={() => setPreset('privacyFirst')}>Privacy-first preset</button>
+          <button className="btn" onClick={reload}><RefreshCw size={14} /> Refresh status</button>
+        </div>
       </div>
 
       <div className="notice">
@@ -148,6 +171,19 @@ export default function Privacy() {
             <div>SysPilot saves the current value first, so you can undo this with the Restore button. Only this one setting changes. No security protection is disabled.</div>
           </div>
           <p className="kpi-sub" style={{ marginTop: 'var(--space-3)' }}>Applies to: {confirm.control.scope}.</p>
+        </Dialog>
+      )}
+
+      {preset && (
+        <Dialog
+          title={preset === 'privacyFirst' ? 'Apply the privacy-first preset?' : 'Apply the balanced preset?'}
+          confirmLabel="Apply preset"
+          busy={presetBusy}
+          onClose={() => setPreset(null)}
+          onConfirm={applyPreset}
+        >
+          <p><strong>{presetTargets.length}</strong> setting(s) will be turned ON. Admin-only settings are skipped, and no security protection is touched.</p>
+          <p className="kpi-sub">Every change is saved first, so the Restore button can undo it. You can fine-tune individual settings afterwards.</p>
         </Dialog>
       )}
     </div>
