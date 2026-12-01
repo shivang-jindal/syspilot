@@ -454,6 +454,53 @@ pub fn export_metrics_csv(state: State<'_, AppState>, path: String) -> Result<Ac
     Ok(ActionOutcome::ok(format!("Performance history exported to {}", file.display())))
 }
 
+/// A printable, shareable HTML report written in plain language.
+#[tauri::command(async)]
+pub fn export_html_report(state: State<'_, AppState>, path: String) -> Result<ActionOutcome> {
+    let name = if path.trim().is_empty() { "syspilot-report.html".into() } else { path };
+    let dest = PathBuf::from(&name);
+    if dest.is_absolute() { return Err(AppError::InvalidArgument("Use a relative filename".into())); }
+    let file = dirs::document_dir().unwrap_or_else(|| PathBuf::from(".")).join(dest);
+    let adapter = platform::current_adapter();
+    let sys = adapter.system_information()?;
+    let metrics = adapter.performance_metrics()?;
+    let volumes = adapter.storage_volumes()?;
+    let updates = adapter.update_status()?;
+    let security = adapter.security_overview()?;
+
+    let mut rows = String::new();
+    for v in &volumes {
+        rows.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", v.name,
+            format_bytes(v.total_bytes), format_bytes(v.available_bytes)));
+    }
+    let mut checks = String::new();
+    for c in &security.checks {
+        let label = match c.status { platform::SecurityStatus::Verified => "Verified",
+            platform::SecurityStatus::Warning => "Warning", platform::SecurityStatus::Unknown => "Unknown",
+            platform::SecurityStatus::Unsupported => "Unsupported" };
+        checks.push_str(&format!("<li><strong>{}</strong> — {} — {}</li>", c.label, label, c.detail));
+    }
+    let pending = updates.updates.iter().filter(|u| u.status == "pending").count();
+    let html = format!(r#"<!doctype html><html><head><meta charset="utf-8"><title>SysPilot Report</title>
+<style>body{{font-family:Segoe UI,system-ui,sans-serif;max-width:820px;margin:40px auto;color:#10291a;background:#f2f7f3;padding:0 20px}}
+h1{{border-bottom:3px solid #22c55e;padding-bottom:10px}}h2{{margin-top:32px;color:#15803d}}
+table{{border-collapse:collapse;width:100%}}td,th{{border:1px solid #cfe0d5;padding:8px;text-align:left}}
+.notice{{background:#e6f0e9;padding:12px;border-left:3px solid #22c55e}}</style></head><body>
+<h1>SysPilot — System Report</h1><p>Generated {} · written in plain language.</p>
+<div class="notice">Unsupported means the operating system did not provide the value. It is never shown as zero.</div>
+<h2>The computer</h2><ul><li>Name: {}</li><li>System: {} {} ({})</li><li>Processor: {}</li><li>Architecture: {}</li><li>Memory: {}</li><li>Uptime: {} seconds</li></ul>
+<h2>Right now</h2><ul><li>CPU: {:.0}%</li><li>Memory used: {}</li><li>Memory available: {}</li></ul>
+<h2>Storage</h2><table><tr><th>Volume</th><th>Total</th><th>Free</th></tr>{}</table>
+<h2>Updates</h2><p>{} update(s) pending.</p><h2>Security signals</h2><ul>{}</ul>
+<p>These signals are informational. No device is declared fully secure from a few checks.</p></body></html>"#,
+        chrono::Utc::now().to_rfc3339(), sys.hostname, sys.os_name, sys.os_version, sys.os_build,
+        sys.cpu_brand, sys.architecture, format_bytes(metrics.total_memory_bytes), metrics.uptime_seconds,
+        metrics.cpu_usage_percent, format_bytes(metrics.memory_used_bytes), format_bytes(metrics.memory_available_bytes),
+        rows, pending, checks);
+    fs::write(&file, html)?;
+    Ok(ActionOutcome::ok(format!("HTML report written to {}", file.display())))
+}
+
 #[tauri::command(async)]
 pub fn recycle_duplicates(state: State<'_, AppState>, paths: Vec<String>) -> Result<ActionOutcome> {
     if paths.is_empty() { return Err(AppError::InvalidArgument("No duplicate copies selected".into())); }
@@ -500,8 +547,11 @@ pub fn refresh_notifications(state: State<'_, AppState>) -> Result<usize> {
     let security = adapter.security_overview()?;
     let volumes = adapter.storage_volumes()?;
     let metrics = adapter.performance_metrics()?;
-    let audit = get_audit_log(state.clone(), 50)?;
-    let audit_rows: Vec<Value> = serde_json::from_value(audit).unwrap_or_default();
+    let failed_actions = with_db(&state, |conn| {
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM (SELECT success FROM action_audit_log ORDER BY timestamp DESC LIMIT 50) WHERE success = 0", [], |r| r.get(0))?;
+        Ok(count as usize)
+    })?;
 
     let mut candidates: Vec<(&'static str, String, String)> = Vec::new();
     let pending = updates.updates.iter().filter(|u| u.status == "pending").count();
@@ -520,9 +570,8 @@ pub fn refresh_notifications(state: State<'_, AppState>) -> Result<usize> {
     if total > 0 && free as f64 / total as f64 * 100.0 < 15.0 {
         candidates.push(("warning", "Low disk space".into(), "Less than 15% of drive space is free. Space Cleaner can show safe temporary files.".into()));
     }
-    let failed = audit_rows.iter().filter(|a| a.get("success").and_then(Value::as_bool) == Some(false)).count();
-    if failed > 0 {
-        candidates.push(("info", "Failed actions".into(), format!("{failed} management action(s) failed recently. See Change Timeline.")));
+    if failed_actions > 0 {
+        candidates.push(("info", "Failed actions".into(), format!("{failed_actions} management action(s) failed recently. See Change Timeline.")));
     }
     if metrics.cpu_usage_percent > 90.0 {
         candidates.push(("info", "High CPU usage".into(), format!("The processor is at {:.0}%. Check Processes for the busiest app.", metrics.cpu_usage_percent)));
