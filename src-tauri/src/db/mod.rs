@@ -10,7 +10,7 @@ use serde_json::json;
 
 use crate::error::{AppError, Result};
 
-pub const SCHEMA_VERSION: i64 = 2;
+pub const SCHEMA_VERSION: i64 = 3;
 
 pub fn default_path() -> PathBuf {
     dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))
@@ -202,6 +202,15 @@ CREATE TABLE IF NOT EXISTS local_auth_profile (
 );
 "#;
 
+const MIGRATION_3: &str = r#"
+CREATE TABLE IF NOT EXISTS service_rollback (
+    name TEXT PRIMARY KEY,
+    previous_start_type TEXT NOT NULL,
+    previous_status TEXT NOT NULL,
+    captured_at TEXT NOT NULL
+);
+"#;
+
 pub fn migrate(conn: &Connection) -> Result<()> {
     let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap_or(0);
     if version < 1 {
@@ -218,8 +227,15 @@ pub fn migrate(conn: &Connection) -> Result<()> {
             "INSERT OR REPLACE INTO database_migrations (version, applied_at, description) VALUES (?1, ?2, ?3)",
             params![2, Utc::now().to_rfc3339(), "Optional local sign-in profile"],
         )?;
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     }
+    if version < 3 {
+        conn.execute_batch(MIGRATION_3)?;
+        conn.execute(
+            "INSERT OR REPLACE INTO database_migrations (version, applied_at, description) VALUES (?1, ?2, ?3)",
+            params![3, Utc::now().to_rfc3339(), "Service rollback information"],
+        )?;
+    }
+    if version < SCHEMA_VERSION { conn.pragma_update(None, "user_version", SCHEMA_VERSION)?; }
     seed_tasks(conn)?;
     Ok(())
 }
