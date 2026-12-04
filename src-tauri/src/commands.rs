@@ -135,10 +135,41 @@ pub fn get_services(state: State<'_, AppState>) -> Result<Value> {
 #[tauri::command(async)]
 pub fn control_service(state: State<'_, AppState>, name: String, action: String) -> Result<ActionOutcome> {
     let adapter = platform::current_adapter();
-    let args = json!({ "name": name, "action": action });
+    let args = json!({ "name": name.clone(), "action": action });
+    // Capture the exact state before any service change so it can be restored.
+    if let Ok(services) = adapter.services() {
+        if let Some(svc) = services.iter().find(|s| s.name.eq_ignore_ascii_case(&name)) {
+            let start_type = svc.start_type.clone();
+            let status = svc.status.clone();
+            let captured = chrono::Utc::now().to_rfc3339();
+            let _ = with_db(&state, |conn| {
+                conn.execute(
+                    "INSERT INTO service_rollback (name, previous_start_type, previous_status, captured_at)
+                     VALUES (?1,?2,?3,?4) ON CONFLICT(name) DO UPDATE SET
+                     previous_start_type=excluded.previous_start_type, previous_status=excluded.previous_status,
+                     captured_at=excluded.captured_at",
+                    rusqlite::params![name, start_type, status, captured],
+                )?;
+                Ok(())
+            });
+        }
+    }
     let result = with_db(&state, |conn| privilege::execute(conn, adapter.as_ref(), "service.control", &args));
     log_event(&state, "info", "syspilot", "service", &format!("Service {action} {name}: {}", describe(&result)));
     result
+}
+
+#[tauri::command(async)]
+pub fn get_service_rollback(state: State<'_, AppState>, name: String) -> Result<Option<Value>> {
+    with_db(&state, |conn| {
+        let mut stmt = conn.prepare("SELECT name,previous_start_type,previous_status,captured_at FROM service_rollback WHERE name=?1")?;
+        stmt.query_row(rusqlite::params![name], |r| Ok(json!({
+            "name": r.get::<_, String>(0)?,
+            "previousStartType": r.get::<_, String>(1)?,
+            "previousStatus": r.get::<_, String>(2)?,
+            "capturedAt": r.get::<_, String>(3)?,
+        }))).optional()
+    })
 }
 
 #[tauri::command(async)]
