@@ -33,6 +33,7 @@ pub fn run() {
             commands::set_startup_enabled,
             commands::restore_startup_entry,
             commands::get_services,
+            commands::get_service_rollback,
             commands::control_service,
             commands::get_installed_applications,
             commands::uninstall_application,
