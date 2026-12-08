@@ -14,7 +14,7 @@
 | Network info / ping | ⚙️ | ⚙️ | ⚙️ |
 | Update status | ⚙️ | ⚠️ | ⚠️ |
 | Security read-only signals | ⚙️ | ⚙️ | ⚙️ |
-| Privacy controls (52 documented settings) | ⚙️ | ❌ Windows-only | ❌ Windows-only |
+| Privacy controls (51 documented settings) | ⚙️ | ❌ Windows-only | ❌ Windows-only |
 | Native build produced | ❌ | ❌ | ❌ |
 | Real-device verification | ❌ | ❌ | ❌ |
 | Installer / upgrade / uninstall | ❌ | ❌ | ❌ |
