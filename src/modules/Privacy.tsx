@@ -37,7 +37,13 @@ export default function Privacy() {
     finally { setBusy(false); }
   };
 
-  const presetTargets = (data ?? []).filter((c) => !c.requiresElevation && (
+  // Never re-write an already-protected setting: each write overwrites the
+  // saved "before" value, which would stop Restore from returning to the
+  // original Windows default after a repeated preset.
+  const isProtectionOn = (c: PrivacyControl) =>
+    c.currentState.status === 'available' && c.currentState.value.startsWith('ON — privacy protection is active');
+
+  const presetTargets = (data ?? []).filter((c) => !c.requiresElevation && !isProtectionOn(c) && (
     preset === 'privacyFirst' ? c.recommendation === 'privacyFirst'
       : ['privacyFirst', 'balanced'].includes(c.recommendation)
   ));
@@ -45,13 +51,18 @@ export default function Privacy() {
   const applyPreset = async () => {
     setPresetBusy(true);
     let done = 0;
-    for (const c of presetTargets) {
-      try { const r = await api.setPrivacyControl(c.id, true); if (r.success) done++; } catch { /* continue */ }
+    try {
+      for (const c of presetTargets) {
+        try { const r = await api.setPrivacyControl(c.id, true); if (r.success) done++; } catch { /* continue */ }
+      }
+      setMessage(`${done} privacy setting(s) applied. Admin-only and already-protected settings were skipped.`);
+      await reload();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPreset(null);
+      setPresetBusy(false);
     }
-    setMessage(`${done} privacy setting(s) applied. Admin-only settings were skipped.`);
-    setPreset(null);
-    await reload();
-    setPresetBusy(false);
   };
 
   const restore = async (c: PrivacyControl) => {
@@ -211,8 +222,8 @@ function PrivacyRow({ control, onToggle, onRestore }: {
         </div>
         <button className="btn sm ghost" title="Restore the value SysPilot found" onClick={onRestore}><RotateCcw size={12} /></button>
         <div className="onoff-buttons">
-          <button className={`btn sm ${on ? 'primary' : ''}`} disabled={control.requiresElevation} onClick={() => onToggle(true)}>ON — privacy</button>
-          <button className={`btn sm ${!on ? 'primary' : ''}`} disabled={control.requiresElevation} onClick={() => onToggle(false)}>OFF — default</button>
+          <button className={`btn sm ${on ? 'primary' : ''}`} disabled={control.requiresElevation || on} onClick={() => onToggle(true)}>ON — privacy</button>
+          <button className={`btn sm ${!on ? 'primary' : ''}`} disabled={control.requiresElevation || !on} onClick={() => onToggle(false)}>OFF — default</button>
         </div>
         <div className="privacy-toggle">
           <span className="kpi-sub">Privacy ON</span>
