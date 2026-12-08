@@ -1,32 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Sidebar, TopBar, NAV_ITEMS } from '@/components/layout';
 import { api } from '@/lib/ipc';
 import { Loading } from '@/components/ui';
 import type { AppSettings, SystemInformation } from '@/lib/types';
 
-import CommandCenter from '@/modules/CommandCenter';
-import Health from '@/modules/Health';
-import Timeline from '@/modules/Timeline';
-import Snapshots from '@/modules/Snapshots';
-import Guide from '@/modules/Guide';
-import Cleaner from '@/modules/Cleaner';
-import Digest from '@/modules/Digest';
-import Advisor from '@/modules/Advisor';
-import Budgets from '@/modules/Budgets';
-import Processes from '@/modules/Processes';
-import Startup from '@/modules/Startup';
-import Services from '@/modules/Services';
-import Applications from '@/modules/Applications';
-import Storage from '@/modules/Storage';
-import Hardware from '@/modules/Hardware';
-import Network from '@/modules/Network';
-import Updates from '@/modules/Updates';
-import Security from '@/modules/Security';
-import Privacy from '@/modules/Privacy';
-import Diagnostics from '@/modules/Diagnostics';
-import Automation from '@/modules/Automation';
-import Settings from '@/modules/Settings';
-import Account from '@/modules/Account';
+const CommandCenter = lazy(() => import('@/modules/CommandCenter'));
+const Health = lazy(() => import('@/modules/Health'));
+const Timeline = lazy(() => import('@/modules/Timeline'));
+const Snapshots = lazy(() => import('@/modules/Snapshots'));
+const Guide = lazy(() => import('@/modules/Guide'));
+const Cleaner = lazy(() => import('@/modules/Cleaner'));
+const Digest = lazy(() => import('@/modules/Digest'));
+const Advisor = lazy(() => import('@/modules/Advisor'));
+const Budgets = lazy(() => import('@/modules/Budgets'));
+const Processes = lazy(() => import('@/modules/Processes'));
+const Startup = lazy(() => import('@/modules/Startup'));
+const Services = lazy(() => import('@/modules/Services'));
+const Applications = lazy(() => import('@/modules/Applications'));
+const Storage = lazy(() => import('@/modules/Storage'));
+const Hardware = lazy(() => import('@/modules/Hardware'));
+const Network = lazy(() => import('@/modules/Network'));
+const Updates = lazy(() => import('@/modules/Updates'));
+const Security = lazy(() => import('@/modules/Security'));
+const Privacy = lazy(() => import('@/modules/Privacy'));
+const Diagnostics = lazy(() => import('@/modules/Diagnostics'));
+const Automation = lazy(() => import('@/modules/Automation'));
+const Settings = lazy(() => import('@/modules/Settings'));
+const Account = lazy(() => import('@/modules/Account'));
 import SignIn from '@/modules/SignIn';
 import NotificationsPanel from '@/components/Notifications';
 import CommandPalette from '@/components/CommandPalette';
@@ -43,6 +43,7 @@ export default function App() {
   const [fatal, setFatal] = useState<string | null>(null);
   // undefined = checking session, null = signed out, user = signed in.
   const [authUser, setAuthUser] = useState<AuthUser | null | undefined>(undefined);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifications, setNotifications] = useState<{ id: number; read: boolean }[]>([]);
@@ -51,7 +52,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let unsubscribe: (() => void) | undefined;
-    void initAuth((user) => { if (active) setAuthUser(user); }).then((u) => { unsubscribe = u; });
+    void initAuth((user) => { if (active) setAuthUser(user); })
+      .then((u) => { unsubscribe = u; })
+      .catch((e) => { if (active) setAuthError(e instanceof Error ? e.message : String(e)); });
     return () => { active = false; unsubscribe?.(); };
   }, []);
 
@@ -116,6 +119,9 @@ export default function App() {
   }, [authUser]);
 
   if (authUser === undefined) {
+    if (authError) {
+      return <div className="app-shell"><div className="main"><div className="error-state" role="alert"><h2>Sign-in could not start</h2><p>{authError}</p><p className="kpi-sub">Check your internet connection and the Firebase configuration, then restart SysPilot.</p></div></div></div>;
+    }
     return <div className="signin-screen"><div className="spinner" /><div className="kpi-sub">Checking your session…</div></div>;
   }
   if (authUser === null) {
@@ -166,7 +172,12 @@ export default function App() {
   };
 
   const toggleTheme = () => {
-    const next = { ...settings, theme: settings.theme === 'dark' ? 'light' : 'dark' as AppSettings['theme'] };
+    // Resolve "system" to the theme actually on screen before flipping it,
+    // otherwise the first click can appear to do nothing.
+    const current = settings.theme === 'system'
+      ? (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+      : settings.theme;
+    const next = { ...settings, theme: (current === 'dark' ? 'light' : 'dark') as AppSettings['theme'] };
     setSettings(next); applyTheme(next);
     void api.updateSettings(next);
   };
@@ -191,7 +202,11 @@ export default function App() {
           onToggleNotifications={() => setNotificationsOpen((v) => !v)}
           unread={notifications.filter((n) => !n.read).length}
         />
-        <main className="workspace">{view()}</main>
+        <main className="workspace">
+          <Suspense fallback={<Loading label="Loading module..." />}>
+            {view()}
+          </Suspense>
+        </main>
         {notificationsOpen && <NotificationsPanel onClose={() => setNotificationsOpen(false)} />}
         {paletteOpen && (
           <CommandPalette
