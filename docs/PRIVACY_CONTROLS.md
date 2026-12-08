@@ -61,7 +61,7 @@ Additional settings now covered: phone-call history, tasks, video/music/3D-objec
 
 A further eleven consent-store settings (activity feed, cellular data, document/music/video libraries, generative AI, graphics capture, presence sensors, passkeys, serial devices, Wi-Fi data) were added from setting names extracted from the official tool.
 
-Each registry key is shown in the expanded detail view so the change is transparent and auditable. The catalog currently contains **52 settings** across eleven categories. The Guide's "ShutUp10 catalogue" tab lists all **112 real setting identifiers** extracted from the official engine assembly; the remaining ones are either security-weakening (deliberately excluded) or do not have a safely verifiable registry mapping.
+Each registry key is shown in the expanded detail view so the change is transparent and auditable. The catalog currently contains **51 settings** across eleven categories. The Guide's "ShutUp10 catalogue" tab lists all **112 real setting identifiers** extracted from the official engine assembly; the remaining ones are either security-weakening (deliberately excluded) or do not have a safely verifiable registry mapping.
 
 ## Known limitations
 
