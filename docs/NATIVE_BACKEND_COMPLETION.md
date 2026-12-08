@@ -1,6 +1,6 @@
 # Native Backend Completion Report — SysPilot 0.1.0
 
-**Date:** 4 Dec 2026 · **Method:** static source inspection only. No build, compile, or native execution was possible on the development host.
+**Date:** 5 Dec 2026 · **Method:** static source inspection only. No build, compile, or native execution was possible on the development host.
 
 ## 1. Scope inspected
 
@@ -11,9 +11,9 @@
 | Category | Finding |
 |---|---|
 | Uncompiled code | **All of it.** `cargo check` cannot run: Application Control (os error 4551) blocks execution of signed-out/internally compiled build scripts. This is a host policy, not a source defect. |
-| Unexecuted tests | 11 Rust unit tests written (DB: 4, privilege: 3, scanner: 4). **0 executed.** |
+| Unexecuted tests | 12 Rust unit tests written (DB: 4, privilege: 3, scanner: 5, including a `..` path-escape regression test). **0 executed.** |
 | Missing dependencies | None identified from static `use` analysis. Unused `tokio`/`libc` declarations removed. |
-| IPC serialization | All DTO structs carry `#[serde(rename_all = "camelCase")]`; `SupportState<T>` uses internally tagged `{status,value|reason}`. Enums align with TypeScript (`readOnly`, `notDetected`). 59 commands registered, no duplicates, 57 frontend callers, 57 preview fixtures. No mismatch found statically. |
+| IPC serialization | All DTO structs carry `#[serde(rename_all = "camelCase")]`; `SupportState<T>` uses internally tagged `{status,value|reason}`. Enums align with TypeScript (`readOnly`, `notDetected`). 59 commands registered, no duplicates, 59 frontend command names and 57 preview fixtures. No mismatch found statically. |
 | Permission handling | Central broker: allow-list → typed validation → capability lookup → native authorization → `ActionOutcome` → audit log. Critical processes/services protected. HKLM privacy settings are read-only. `State::clone()` risk removed; scope of `Mutex` guards is limited. |
 | Error propagation | All commands return `Result<T, AppError>`; `AppError` implements `Serialize` with `kind`, `message`, `requiresElevation`. No `unwrap` in production paths outside static regex literals and poisoned-lock expectations. |
 | Resource ownership | Shared state behind `Mutex`; history bounded to 500 samples; DB metrics capped at 5,000 rows; scan cancellation via `AtomicBool`; no long-lived borrowed state in commands. |
@@ -26,9 +26,21 @@
 
 Preview fixtures in the browser are explicitly dev-only and never substitute for native verification.
 
+The source-level IPC gate (`npm run verify:ipc`) passes with 59 frontend
+command calls, 59 Rust command functions and 59 Tauri registrations. This
+reduces naming/registration drift, but it remains static evidence and does not
+change the count of commands executed against a real operating system.
+
+The UI now exposes the saved prior service status and start type from
+`get_service_rollback`, with a confirmation step before it requests restoration
+through the existing authorized and audited service-control command. This is
+frontend-tested; the Rust command and real OS restoration remain unverified
+because native compilation is blocked as described above.
+
 ## 4. Safe device management improvements (Phase 3)
 
 - Every destructive operation previews paths/sizes before confirmation: junk cleanup, duplicate cleanup, uninstall, process termination.
+- Recycle-bin cleanup paths are canonicalised before the containment check, so `..` components cannot smuggle a file outside the temp/log folders or the last scanned root. A regression test is written for this (not executed on this host).
 - Rollback information is now stored for: startup entries (`startup_backups.json`), privacy settings (`privacy_backups.json`), named application snapshots, and — newly added — **service changes** (`service_rollback` table, migration 3, captured before every `service.control` action and exposed via `get_service_rollback`).
 - Process termination is irreversible by nature and is confirmed explicitly; protected processes cannot be terminated.
 - Cancellation is exposed for storage scans; no cancellation for already-submitted OS commands.
