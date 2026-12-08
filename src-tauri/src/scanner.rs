@@ -318,17 +318,33 @@ fn send_to_recycle_bin(paths: &[String]) -> Result<(usize, u64)> {
     }
 }
 
+/// Canonicalises a path so `..` components cannot smuggle a file past a
+/// prefix check (a lexical `starts_with` treats `Temp\\..\\..\\Windows` as
+/// being inside `Temp`).
+fn canonical_existing_file(path: &Path) -> Result<PathBuf> {
+    let canon = std::fs::canonicalize(path)
+        .map_err(|_| AppError::InvalidArgument("Only existing files that can be resolved are allowed".into()))?;
+    if !canon.is_file() {
+        return Err(AppError::InvalidArgument("Only existing files are allowed".into()));
+    }
+    Ok(canon)
+}
+
 /// Sends validated junk files to the Recycle Bin. No permanent delete is used.
 pub fn recycle_files(paths: &[String]) -> Result<(usize, u64)> {
-    let temp = std::env::temp_dir();
-    let app_logs = dirs::data_dir().map(|d| d.join("syspilot").join("logs"));
+    let temp = std::fs::canonicalize(std::env::temp_dir()).ok();
+    let app_logs = dirs::data_dir()
+        .map(|d| d.join("syspilot").join("logs"))
+        .and_then(|d| std::fs::canonicalize(d).ok());
     let mut clean = Vec::new();
     for raw in paths {
         let p = PathBuf::from(raw);
-        if !p.is_absolute() || !p.is_file() { return Err(AppError::InvalidArgument("Only existing absolute file paths are allowed".into())); }
-        let allowed = p.starts_with(&temp) || app_logs.as_ref().map(|d| p.starts_with(d)).unwrap_or(false);
+        if !p.is_absolute() { return Err(AppError::InvalidArgument("Only absolute file paths are allowed".into())); }
+        let canon = canonical_existing_file(&p)?;
+        let allowed = temp.as_ref().map(|t| canon.starts_with(t)).unwrap_or(false)
+            || app_logs.as_ref().map(|d| canon.starts_with(d)).unwrap_or(false);
         if !allowed { return Err(AppError::Permission("Refusing to clean a file outside temporary/log folders".into())); }
-        clean.push(raw.clone());
+        clean.push(canon.display().to_string());
     }
     send_to_recycle_bin(&clean)
 }
@@ -339,7 +355,10 @@ static LAST_SCAN_ROOT: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
 
 pub fn remember_scan_root(root: &Path) {
     let slot = LAST_SCAN_ROOT.get_or_init(|| Mutex::new(None));
-    if let Ok(mut s) = slot.lock() { *s = Some(root.to_path_buf()); }
+    // Store the canonical root so the later prefix check cannot be bypassed
+    // with `..` components.
+    let canon = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    if let Ok(mut s) = slot.lock() { *s = Some(canon); }
 }
 
 /// Moves user-selected duplicate copies to the Recycle Bin, never the kept file.
@@ -350,9 +369,10 @@ pub fn recycle_selected(paths: &[String]) -> Result<(usize, u64)> {
     let mut clean = Vec::new();
     for raw in paths {
         let p = PathBuf::from(raw);
-        if !p.is_absolute() || !p.is_file() { return Err(AppError::InvalidArgument("Only existing absolute file paths are allowed".into())); }
-        if !p.starts_with(&root) { return Err(AppError::Permission("Refusing to touch a file outside the scanned folder".into())); }
-        clean.push(raw.clone());
+        if !p.is_absolute() { return Err(AppError::InvalidArgument("Only absolute file paths are allowed".into())); }
+        let canon = canonical_existing_file(&p)?;
+        if !canon.starts_with(&root) { return Err(AppError::Permission("Refusing to touch a file outside the scanned folder".into())); }
+        clean.push(canon.display().to_string());
     }
     send_to_recycle_bin(&clean)
 }
@@ -431,6 +451,23 @@ mod tests {
         let result = perform_scan(dir.path(), &cancel, true);
         assert_eq!(result.duplicates.len(), 1);
         assert_eq!(result.duplicates[0].paths.len(), 2);
+    }
+
+    #[test]
+    fn canonicalization_blocks_dotdot_escape() {
+        let base = tempfile::tempdir().unwrap();
+        let inside = base.path().join("inside");
+        let outside = base.path().join("outside");
+        std::fs::create_dir_all(&inside).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let secret = outside.join("secret.txt");
+        std::fs::write(&secret, b"x").unwrap();
+        let crafted = inside.join("..").join("outside").join("secret.txt");
+        // A lexical prefix check would wrongly accept this path.
+        assert!(crafted.starts_with(&inside));
+        let canon = canonical_existing_file(&crafted).unwrap();
+        let canon_root = std::fs::canonicalize(&inside).unwrap();
+        assert!(!canon.starts_with(&canon_root));
     }
 
     #[test]
