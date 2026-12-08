@@ -108,10 +108,8 @@ export default function Settings({ version, onSettingsChanged }: {
 
         <Card title="Data & database">
           <div className="field"><label className="kpi-label" htmlFor="dbpath">Database location</label><input id="dbpath" type="text" value={dbPath} onChange={(e) => setDbPath(e.target.value)} style={{ width: '100%', marginTop: 6 }} /></div>
-          <div className="field" style={{ marginTop: 'var(--space-4)' }}>
-            <label className="kpi-label" htmlFor="gid">Google sign-in Client ID (optional)</label>
-            <input id="gid" type="text" placeholder="Leave empty to disable sign-in" value={s.googleClientId ?? ''} onChange={(e) => patch({ googleClientId: e.target.value })} style={{ width: '100%', marginTop: 6 }} />
-            <div className="kpi-sub" style={{ marginTop: 6 }}>Sign-in is optional. SysPilot works fully without it. Your ID is stored locally and used only to verify your Google sign-in.</div>
+          <div className="notice" style={{ marginTop: 'var(--space-4)' }}>
+            Google sign-in is required to open SysPilot. The Firebase project is configured in the application build; it is not edited here.
           </div>
           <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-4)', flexWrap: 'wrap' }}>
             <button className="btn" onClick={backup} disabled={busy}><Database size={14} /> Backup</button>
