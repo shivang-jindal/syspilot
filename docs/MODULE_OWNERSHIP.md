@@ -9,7 +9,7 @@ Evidence reviewed: `E:\Downloads\Digital Guardian` (`nalorel`, Electron, 4 modul
 | Domain | Owner | Other app's role |
 |---|---|---|
 | Device health | **SysPilot** — Health Score, performance budgets, hardware info, daily digest | DG has none |
-| Privacy configuration | **SysPilot** — OS-level settings (52 working toggles, 112 catalogued) | DG "Protect" only *summarises* a privacy policy and tracks a checklist; it does not change OS settings |
+| Privacy configuration | **SysPilot** — OS-level settings (51 working toggles, 112 catalogued) | DG "Protect" only *summarises* a privacy policy and tracks a checklist; it does not change OS settings |
 | Security monitoring | **Digital Guardian** — Detect, Verify, Moderate, own AV engine, protection service | SysPilot exposes read-only security signals (Defender status, OS firewall status) only |
 | System maintenance | **SysPilot** — startup, services, cleanup, updates, snapshots, processes, event log | DG has none |
 | Firewall management | **Digital Guardian** — `firewallSetProfile`, `ourAvFirewallAdd/Remove/Toggle/Sync/Revert` (**write**) | SysPilot is **read-only** `firewallStatus`; it must never add/remove rules or toggle profiles |
