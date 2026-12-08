@@ -29,7 +29,7 @@ const MODULE_DOCS: Array<[string, string]> = [
   ['Performance Budgets', 'Your own CPU, memory and network limits, with in-app warnings when they are crossed.'],
   ['Diagnostics', 'Local events and available OS event information, with filters, grouping and an exportable report.'],
   ['Automation', 'Predefined local maintenance tasks with history. No arbitrary command execution.'],
-  ['Account', 'Optional local Google sign-in. The app works fully without an account.'],
+  ['Account', 'The required Google session that unlocks SysPilot. Signing out locks the workspace again.'],
   ['Settings', 'Theme, monitoring, privacy, data export/backup and application information.'],
 ];
 
