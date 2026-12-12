@@ -22,6 +22,7 @@ import type {
   ProcessInfo,
   SecurityOverview,
   ServiceInfo,
+  ServiceRollback,
   StartupEntry,
   StorageScanResult,
   StorageVolume,
@@ -63,6 +64,7 @@ export const api = {
 
   // Services
   getServices: () => call<ServiceInfo[]>('get_services'),
+  getServiceRollback: (name: string) => call<ServiceRollback | null>('get_service_rollback', { name }),
   controlService: (name: string, action: 'start' | 'stop' | 'restart') =>
     call<ActionResult>('control_service', { name, action }),
 

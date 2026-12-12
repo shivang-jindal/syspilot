@@ -43,7 +43,7 @@ export function Sidebar({ active, onSelect, version }: {
         <div className="brand-mark">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="24" height="24" role="img" aria-label="SysPilot mark">
             <defs><path id="band" d="M32 8 L43 15 L35 29 L24 22 Z" fill="#22C55E" /></defs>
-            <path d="M32 2 L59 17 V47 L32 62 L5 47 V17 Z" fill="#000000" stroke="#22C55E" stroke-width="2" />
+            <path d="M32 2 L59 17 V47 L32 62 L5 47 V17 Z" fill="#000000" stroke="#22C55E" strokeWidth="2" />
             <use href="#band" /><use href="#band" transform="rotate(60 32 32)" />
             <use href="#band" transform="rotate(120 32 32)" /><use href="#band" transform="rotate(180 32 32)" />
             <use href="#band" transform="rotate(240 32 32)" /><use href="#band" transform="rotate(300 32 32)" />

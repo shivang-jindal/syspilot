@@ -10,15 +10,6 @@ export default defineConfig({
     alias: { '@': path.resolve(__dirname, 'src') },
   },
   clearScreen: false,
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          charts: ['recharts'],
-        },
-      },
-    },
-  },
   server: {
     port: 1420,
     strictPort: true,

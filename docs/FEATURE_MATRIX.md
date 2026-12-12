@@ -20,9 +20,9 @@ Labels (as required by the job specification):
 ## Module 2 — Process Manager
 | Feature | Status |
 |---|---|
-| Live inventory, PID/name/CPU/memory/parent/status/search/sort/details | Implemented but not fully tested (frontend tests written; not executed) |
+| Live inventory, PID/name/CPU/memory/parent/status/search/sort/details | Implemented but not fully tested (frontend rendering/search/termination confirmation tests executed; native operation unverified) |
 | Owner / executable path | Partially implemented — Windows WMI owner (15 s cache); other OSes use explicit unavailable state |
-| Normal vs forced termination, confirmation, protected processes | Implemented but not fully tested |
+| Normal vs forced termination, confirmation, protected processes | Implemented but not fully tested (frontend confirmation and protected-process tests executed; native operation unverified) |
 
 ## Module 3 — Startup Manager
 | Feature | Status |
@@ -34,7 +34,7 @@ Labels (as required by the job specification):
 | Feature | Status |
 |---|---|
 | Inventory, status, start type, filters, details | Implemented but not fully tested |
-| Authorized start/stop/restart, critical-service protection | Implemented but not fully tested |
+| Authorized start/stop/restart and saved-state restore | Implemented but not fully tested (restore confirmation tested in UI; native operation unverified) |
 | Dependencies (Windows) & action history in UI | Implemented but not fully tested |
 
 ## Module 5 — Application Manager
@@ -110,9 +110,9 @@ Labels (as required by the job specification):
 | Capability registry | Implemented but not fully tested |
 | Privilege broker + audit log | Implemented but not fully tested |
 | SQLite 17 tables + migrations + integrity + backup/restore | Implemented but not fully tested |
-| Design system, navigation, dialogs, loading/error/empty states | Implemented but not fully tested (frontend build + 14 tests executed) |
+| Design system, navigation, dialogs, loading/error/empty states | Implemented but not fully tested (frontend build + 26 tests executed) |
 | Rust unit/integration tests | Implemented but not fully tested (blocked toolchain) |
-| Frontend component/interaction/navigation tests | **Completed and tested** (14/14 passed) |
+| Frontend component/interaction/navigation tests | **Completed and tested** (26/26 passed) |
 | Windows / macOS / Linux builds | Not implemented in this environment (no verified artifacts) |
 | Signed / notarized installers | Not implemented (no certificates) |
 | Checksums for release artifacts | Not implemented (no artifacts) |

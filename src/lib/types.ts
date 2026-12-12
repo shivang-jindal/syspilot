@@ -92,6 +92,13 @@ export interface ServiceInfo {
   canControl: boolean;
 }
 
+export interface ServiceRollback {
+  name: string;
+  previousStartType: string;
+  previousStatus: ServiceInfo['status'];
+  capturedAt: string;
+}
+
 export interface InstalledApplication {
   id: string;
   name: string;

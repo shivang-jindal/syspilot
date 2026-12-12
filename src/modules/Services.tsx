@@ -12,11 +12,15 @@ export default function Services({ globalSearch }: { globalSearch: string }) {
   const [filter, setFilter] = useState('all');
   const [startFilter, setStartFilter] = useState('all');
   const [detail, setDetail] = useState<ServiceInfo | null>(null);
-  const [confirm, setConfirm] = useState<{ svc: ServiceInfo; action: 'start' | 'stop' | 'restart' } | null>(null);
+  const [confirm, setConfirm] = useState<{ svc: ServiceInfo; action: 'start' | 'stop' | 'restart' | 'restore' } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { data, error, loading, reload } = useAsync(() => api.getServices(), []);
   const history = useAsync(() => api.getAuditLog(100), []);
+  const rollback = useAsync(
+    () => detail ? api.getServiceRollback(detail.name) : Promise.resolve(null),
+    [detail?.name],
+  );
   const q = (search || globalSearch).toLowerCase();
   const rows = (data ?? []).filter((s) =>
     `${s.name} ${s.displayName} ${s.description.status === 'available' ? s.description.value : ''}`.toLowerCase().includes(q) &&
@@ -29,7 +33,23 @@ export default function Services({ globalSearch }: { globalSearch: string }) {
   const apply = async () => {
     if (!confirm) return;
     setBusy(true);
-    try { const r = await api.controlService(confirm.svc.name, confirm.action); setMessage(r.message); setConfirm(null); await reload(); }
+    try {
+      let action: 'start' | 'stop' | 'restart';
+      if (confirm.action === 'restore') {
+        const saved = await api.getServiceRollback(confirm.svc.name);
+        if (!saved || (saved.previousStatus !== 'running' && saved.previousStatus !== 'stopped')) {
+          throw new Error('The saved service status is unavailable, so it cannot be restored automatically.');
+        }
+        action = saved.previousStatus === 'running' ? 'start' : 'stop';
+      } else {
+        action = confirm.action;
+      }
+      const r = await api.controlService(confirm.svc.name, action);
+      setMessage(r.message);
+      setConfirm(null);
+      if (confirm.action === 'restore') setDetail(null);
+      await Promise.all([reload(), history.reload()]);
+    }
     catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
@@ -88,11 +108,32 @@ export default function Services({ globalSearch }: { globalSearch: string }) {
             <dt>System critical</dt><dd>{String(detail.isSystemCritical)}</dd>
             <dt>Can control</dt><dd>{String(detail.canControl)}</dd>
           </dl>
+          <div className="notice" style={{ marginTop: 14 }}>
+            {rollback.loading ? 'Checking saved service state…' : rollback.data ? (
+              <>
+                <strong>Saved before the last change:</strong> {rollback.data.previousStatus}, startup {rollback.data.previousStartType}.
+                <div className="kpi-sub">Captured {new Date(rollback.data.capturedAt).toLocaleString()}. Restoring uses the existing authorized and audited service control.</div>
+                {detail.canControl && rollback.data.previousStatus !== detail.status &&
+                  (rollback.data.previousStatus === 'running' || rollback.data.previousStatus === 'stopped') && (
+                  <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setConfirm({ svc: detail, action: 'restore' })}>
+                    Restore previous status
+                  </button>
+                )}
+              </>
+            ) : 'No saved service state is available.'}
+          </div>
         </Dialog>
       )}
       {confirm && (
-        <Dialog title={`${confirm.action} service`} confirmLabel={confirm.action} danger={confirm.action !== 'start'} busy={busy} onClose={() => setConfirm(null)} onConfirm={apply}>
-          <p>{confirm.action.charAt(0).toUpperCase() + confirm.action.slice(1)} <strong>{confirm.svc.displayName}</strong>?</p>
+        <Dialog
+          title={confirm.action === 'restore' ? 'Restore previous service status' : `${confirm.action} service`}
+          confirmLabel={confirm.action === 'restore' ? 'Restore status' : confirm.action}
+          danger={confirm.action === 'stop' || confirm.action === 'restart'}
+          busy={busy}
+          onClose={() => setConfirm(null)}
+          onConfirm={apply}
+        >
+          <p>{confirm.action === 'restore' ? 'Restore the last saved status for' : confirm.action.charAt(0).toUpperCase() + confirm.action.slice(1)} <strong>{confirm.svc.displayName}</strong>?</p>
           <p className="kpi-sub">This action requires authorization and is recorded in the local audit log.</p>
         </Dialog>
       )}

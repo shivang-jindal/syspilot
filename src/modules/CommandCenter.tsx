@@ -1,11 +1,68 @@
 import { useEffect, useState } from 'react';
 import { Copy, Download } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { api } from '@/lib/ipc';
 import { useAsync } from '@/lib/hooks';
 import { Card, Kpi, Loading, ErrorState, Select, SupportValue, formatBytes, formatRate, formatUptime } from '@/components/ui';
 import type { SystemMetrics } from '@/lib/types';
 import { EXPLANATIONS } from '@/lib/explanations';
+
+type ChartDatum = {
+  i: number; cpu: number; mem: number; netIn: number; netOut: number; diskIn: number; diskOut: number;
+};
+type ChartKey = Exclude<keyof ChartDatum, 'i'>;
+type ChartSeries = { key: ChartKey; label: string; color: string };
+
+function HistoryChart({ data, series, description, maxValue, formatValue }: {
+  data: ChartDatum[];
+  series: ChartSeries[];
+  description: string;
+  maxValue?: number;
+  formatValue: (value: number) => string;
+}) {
+  const values = series.flatMap((line) => data.map((point) => point[line.key]));
+  const ceiling = maxValue ?? Math.max(1, ...values);
+  const left = 48, right = 594, top = 10, bottom = 154;
+  const xAt = (index: number) => data.length <= 1 ? (left + right) / 2 : left + (index / (data.length - 1)) * (right - left);
+  const yAt = (value: number) => bottom - (Math.max(0, value) / ceiling) * (bottom - top);
+  const latestValues = series.map((line) => `${line.label}: ${formatValue(data.at(-1)?.[line.key] ?? 0)}`).join(', ');
+
+  return (
+    <div className="history-chart">
+      <svg className="history-chart-svg" viewBox="0 0 600 176" role="img" aria-label={`${description}. Latest: ${latestValues}`}>
+        <title>{description}. Latest: {latestValues}</title>
+        {[0, 0.5, 1].map((fraction) => {
+          const y = bottom - fraction * (bottom - top);
+          return (
+            <g key={fraction}>
+              <line x1={left} x2={right} y1={y} y2={y} className="history-chart-grid" />
+              <text x={left - 8} y={y + 4} textAnchor="end" className="history-chart-label">
+                {formatValue(ceiling * fraction)}
+              </text>
+            </g>
+          );
+        })}
+        {series.map((line) => (
+          <polyline
+            key={line.key}
+            fill="none"
+            stroke={line.color}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={data.map((point, index) => `${xAt(index)},${yAt(point[line.key])}`).join(' ')}
+          >
+            <title>{line.label}: {formatValue(data.at(-1)?.[line.key] ?? 0)}</title>
+          </polyline>
+        ))}
+      </svg>
+      <div className="history-chart-legend" aria-hidden="true">
+        {series.map((line) => (
+          <span key={line.key}><i style={{ backgroundColor: line.color }} />{line.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function CommandCenter({ refreshIntervalMs, paused, onRefreshChange }: {
   refreshIntervalMs: number; paused: boolean; onRefreshChange: (ms: number) => void;
@@ -99,45 +156,27 @@ export default function CommandCenter({ refreshIntervalMs, paused, onRefreshChan
         <Card title="CPU & memory history">
           {chartData.length === 0 ? <div className="empty">Collecting samples…</div> : (
             <div className="chart-wrap">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData}>
-                  <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
-                  <XAxis dataKey="i" hide /><YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                  <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', fontSize: 12 }} />
-                  <Line type="monotone" dataKey="cpu" name="CPU %" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="mem" name="Memory %" stroke="#7fd6a0" dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <HistoryChart data={chartData} description="CPU and memory usage history" maxValue={100}
+                formatValue={(value) => `${value.toFixed(0)}%`}
+                series={[{ key: 'cpu', label: 'CPU', color: 'var(--accent)' }, { key: 'mem', label: 'Memory', color: '#7fd6a0' }]} />
             </div>
           )}
         </Card>
         <Card title="Network throughput">
           {chartData.length === 0 ? <div className="empty">Collecting samples…</div> : (
             <div className="chart-wrap">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData}>
-                  <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
-                  <XAxis dataKey="i" hide /><YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={(v) => formatBytes(v)} />
-                  <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', fontSize: 12 }} formatter={(v: number) => formatRate(v)} />
-                  <Line type="monotone" dataKey="netIn" name="Receive" stroke="var(--success)" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="netOut" name="Transmit" stroke="var(--warning)" dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <HistoryChart data={chartData} description="Network receive and transmit throughput"
+                formatValue={(value) => formatRate(value)}
+                series={[{ key: 'netIn', label: 'Receive', color: 'var(--success)' }, { key: 'netOut', label: 'Transmit', color: 'var(--warning)' }]} />
             </div>
           )}
         </Card>
         <Card title="Disk I/O throughput">
           {chartData.length === 0 ? <div className="empty">Collecting samples…</div> : (
             <div className="chart-wrap">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chartData}>
-                  <CartesianGrid stroke="var(--border-subtle)" strokeDasharray="3 3" />
-                  <XAxis dataKey="i" hide /><YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} tickFormatter={(v) => formatBytes(v)} />
-                  <Tooltip contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-strong)', fontSize: 12 }} formatter={(v: number) => formatRate(v)} />
-                  <Line type="monotone" dataKey="diskIn" name="Read" stroke="#7fd6a0" dot={false} strokeWidth={2} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="diskOut" name="Write" stroke="var(--danger)" dot={false} strokeWidth={2} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
+              <HistoryChart data={chartData} description="Disk read and write throughput"
+                formatValue={(value) => formatRate(value)}
+                series={[{ key: 'diskIn', label: 'Read', color: '#7fd6a0' }, { key: 'diskOut', label: 'Write', color: 'var(--danger)' }]} />
             </div>
           )}
         </Card>

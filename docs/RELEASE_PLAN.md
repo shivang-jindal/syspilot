@@ -1,6 +1,6 @@
 # Cross-Platform Release Plan — SysPilot 0.1.0
 
-**Date:** 4 Dec 2026 · **Status:** planned, not executed. No installer or checksum exists yet.
+**Date:** 5 Dec 2026 · **Status:** planned, not executed. No installer or checksum exists yet.
 
 ## 1. Independent platform gates
 
