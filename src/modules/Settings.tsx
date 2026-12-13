@@ -94,7 +94,7 @@ export default function Settings({ version, onSettingsChanged }: {
           <div className="detail-list" style={{ gridTemplateColumns: '1fr auto', alignItems: 'center' }}>
             <span>Anonymous diagnostics</span><Switch checked={s.privacyTelemetry} label="Anonymous diagnostics" onChange={(v) => patch({ privacyTelemetry: v })} />
           </div>
-          <div className="notice" style={{ marginTop: 'var(--space-4)', marginBottom: 0 }}>SysPilot is local-first. No cloud account or paid API is required. Anonymous diagnostics are opt-in and never include personal files.</div>
+          <div className="notice" style={{ marginTop: 'var(--space-4)', marginBottom: 0 }}>SysPilot is local-first: your settings and database stay on this device. Google sign-in is required to open the app, but nothing is sent to a SysPilot server. Anonymous diagnostics are opt-in and never include personal files.</div>
         </Card>
 
         <Card title="Permissions & security">
