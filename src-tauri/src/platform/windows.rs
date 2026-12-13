@@ -788,8 +788,9 @@ impl OsAdapter for WindowsAdapter {
                 }
             };
         if let Ok(v) = ps("Get-NetFirewallProfile | Select-Object Name,Enabled | ConvertTo-Json -Compress -Depth 2") {
-            let all_on = common::as_array(v).iter().all(|p| p.get("Enabled").and_then(Value::as_bool).unwrap_or(false));
-            let n = common::as_array(v).len();
+            let profiles = common::as_array(v);
+            let all_on = profiles.iter().all(|p| p.get("Enabled").and_then(Value::as_bool).unwrap_or(false));
+            let n = profiles.len();
             set("firewall", if n > 0 && all_on { SecurityStatus::Verified } else if n > 0 { SecurityStatus::Warning } else { SecurityStatus::Unknown },
                 format!("{n} firewall profile(s) reported; all enabled: {all_on}"),
                 SupportState::available("Keep all firewall profiles enabled unless a documented exception applies".into()));
