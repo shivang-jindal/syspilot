@@ -35,7 +35,7 @@ impl AppError {
 // Tauri 2 command errors must be serializable so the frontend receives a
 // structured, descriptive error instead of an opaque failure.
 impl serde::Serialize for AppError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         let mut s = serializer.serialize_struct("AppError", 3)?;
         s.serialize_field("kind", self.kind())?;
         s.serialize_field("message", &self.to_string())?;
