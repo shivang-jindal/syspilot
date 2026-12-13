@@ -218,9 +218,9 @@ pub fn system_information(platform: Platform) -> Result<SystemInformation> {
     let freq = cpus.first().map(|c| c.frequency()).unwrap_or(0);
     let logical = cpus.len() as u32;
     let physical = sys.physical_core_count().unwrap_or(logical as usize) as u32;
-    let host = sys.host_name().unwrap_or_else(|| "unknown".into());
-    let os_version = sys.os_version().unwrap_or_default();
-    let kernel = sys.kernel_version().unwrap_or_default();
+    let host = sysinfo::System::host_name().unwrap_or_else(|| "unknown".into());
+    let os_version = sysinfo::System::os_version().unwrap_or_default();
+    let kernel = sysinfo::System::kernel_version().unwrap_or_default();
     let os_name = match platform {
         Platform::Windows => "Windows".to_string(),
         Platform::MacOS => "macOS".to_string(),
@@ -248,8 +248,8 @@ pub fn system_information(platform: Platform) -> Result<SystemInformation> {
         cpu_cores_logical: logical,
         cpu_frequency_mhz: SupportState::available(freq),
         total_memory_bytes: sys.total_memory(),
-        boot_time: ts(sys.boot_time()),
-        uptime_seconds: sys.uptime(),
+        boot_time: ts(sysinfo::System::boot_time()),
+        uptime_seconds: sysinfo::System::uptime(),
     })
 }
 
@@ -438,7 +438,7 @@ pub fn performance_metrics() -> Result<SystemMetrics> {
     let swap = sys.used_swap();
     Ok(SystemMetrics {
         timestamp: now_iso(),
-        cpu_usage_percent: sys.global_cpu_usage(),
+        cpu_usage_percent: sys.global_cpu_info().cpu_usage(),
         per_core_usage_percent: sys.cpus().iter().map(|c| c.cpu_usage()).collect(),
         memory_used_bytes: sys.used_memory(),
         memory_available_bytes: sys.available_memory(),
@@ -452,7 +452,7 @@ pub fn performance_metrics() -> Result<SystemMetrics> {
         disk_write_bytes_per_sec: disk_write,
         network_receive_bytes_per_sec: rx_rate,
         network_transmit_bytes_per_sec: tx_rate,
-        uptime_seconds: sys.uptime(),
+        uptime_seconds: sysinfo::System::uptime(),
     })
 }
 
@@ -882,7 +882,7 @@ pub fn json_string(v: Option<&serde_json::Value>, key: &str) -> SupportState<Str
 }
 
 pub fn json_array(v: Option<&serde_json::Value>, key: &str) -> Vec<serde_json::Value> {
-    v.and_then(|x| x.get(key)).map(as_array).unwrap_or_default()
+    v.and_then(|x| x.get(key)).map(|x| as_array(x.clone())).unwrap_or_default()
 }
 
 /// PowerShell's `ConvertTo-Json` emits a single object instead of a one-element
