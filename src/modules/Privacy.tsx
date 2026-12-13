@@ -226,7 +226,6 @@ function PrivacyRow({ control, onToggle, onRestore }: {
           <button className={`btn sm ${!on ? 'primary' : ''}`} disabled={control.requiresElevation || !on} onClick={() => onToggle(false)}>OFF — default</button>
         </div>
         <div className="privacy-toggle">
-          <span className="kpi-sub">Privacy ON</span>
           <Switch checked={on} label={`Privacy protection for ${control.title}`} onChange={onToggle} />
         </div>
       </div>
