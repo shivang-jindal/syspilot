@@ -61,7 +61,7 @@ with every installer attached.
 - GitHub Actions free minutes are sufficient for occasional releases.
 - GitHub Releases and Pages are free, including bandwidth for downloadable assets,
   within GitHub's acceptable-use policy.
-- No cloud account, subscription or paid API is required to use SysPilot itself.
+- A Google account and internet access are required to sign in. SysPilot does not run a cloud backend or sync system data; local settings, history and the database stay on the device. No subscription or paid API is required.
 
 ## Local builds
 
