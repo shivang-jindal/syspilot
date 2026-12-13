@@ -9,7 +9,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use chrono::{DateTime, Utc};
 use regex::Regex;
 use serde::Serialize;
-use serde_json::Value;
 use sysinfo::{Disks, Networks, System};
 
 use super::*;
@@ -358,7 +357,6 @@ struct DiskSampler {
     read_total: u64,
     write_total: u64,
     at: Option<SystemTime>,
-    cached: Option<(u64, u64)>,
 }
 static DISK_SAMPLER: OnceLock<Mutex<DiskSampler>> = OnceLock::new();
 
