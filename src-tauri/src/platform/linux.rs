@@ -382,15 +382,15 @@ impl OsAdapter for LinuxAdapter {
         let (program, args): (&str, Vec<String>) = match prefix {
             "apt" => (
                 "pkexec",
-                vec!["apt".into(), "remove".into(), "-y".into(), package],
+                vec!["apt".into(), "remove".into(), "-y".into(), package.clone()],
             ),
             "rpm" => (
                 "pkexec",
-                vec!["dnf".into(), "remove".into(), "-y".into(), package],
+                vec!["dnf".into(), "remove".into(), "-y".into(), package.clone()],
             ),
             "pacman" => (
                 "pkexec",
-                vec!["pacman".into(), "-R".into(), "--noconfirm".into(), package],
+                vec!["pacman".into(), "-R".into(), "--noconfirm".into(), package.clone()],
             ),
             _ => return Err(AppError::InvalidArgument("Unknown package source".into())),
         };
