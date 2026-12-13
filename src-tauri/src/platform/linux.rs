@@ -429,7 +429,7 @@ impl OsAdapter for LinuxAdapter {
             .ok()
             .filter(|s| !s.trim().is_empty())
         {
-            if let Some(model) = fs::read_to_string("/sys/class/dmi/id/product_name").ok() {
+            if let Ok(model) = fs::read_to_string("/sys/class/dmi/id/product_name") {
                 info.motherboard = SupportState::available(MotherboardInfo {
                     manufacturer: vendor.trim().into(),
                     model: model.trim().into(),
