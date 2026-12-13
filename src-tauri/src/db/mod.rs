@@ -358,8 +358,8 @@ pub fn export_json(conn: &Connection, destination: &Path) -> Result<()> {
         let mut stmt = conn.prepare(&format!("SELECT * FROM {table}"))?;
         let cols: Vec<String> = stmt
             .column_names()
-            .iter()
-            .map(|c| c.name().to_string())
+            .into_iter()
+            .map(|c| c.to_string())
             .collect();
         let rows = stmt.query_map([], |row| {
             let mut obj = serde_json::Map::new();
