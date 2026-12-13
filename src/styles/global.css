@@ -277,7 +277,9 @@ input.app-check:focus-visible { outline: 1px solid var(--accent); outline-offset
 .privacy-group-title span { font-size: 10px; padding: 0 6px; border: 1px solid var(--border-strong); color: var(--text-secondary); letter-spacing: 0; }
 .privacy-row { position: relative; border-top: 1px solid var(--border-subtle); }
 .privacy-row:first-of-type { border-top: 0; }
-.privacy-row-main { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--space-3); padding: 10px var(--space-4); }
+.privacy-row-main { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: 10px var(--space-4); }
+.privacy-row-main .privacy-row-title { flex: 1 1 240px; min-width: 0; }
+.privacy-row-main .privacy-toggle { flex: 0 0 auto; }
 .privacy-row-main:hover { background: var(--bg-hover); }
 .privacy-row-name { font-size: 12px; font-weight: 600; }
 .privacy-row-sub { font-size: 12px; color: var(--text-secondary); margin-top: 3px; white-space: normal; }
