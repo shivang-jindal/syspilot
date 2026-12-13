@@ -242,18 +242,16 @@ pub fn execute(
         }
     };
 
+    let result_text = match &outcome {
+        Ok(o) => o.message.clone(),
+        Err(e) => e.to_string(),
+    };
     let entry = AuditEntry {
         id: Uuid::new_v4().to_string(),
         timestamp: chrono::Utc::now().to_rfc3339(),
         operation: operation_name.to_string(),
         arguments: truncate(&serde_json::to_string(args)?, 2000),
-        result: truncate(
-            match &outcome {
-                Ok(o) => &o.message,
-                Err(e) => &e.to_string(),
-            },
-            2000,
-        ),
+        result: truncate(&result_text, 2000),
         elevation_used: matches!(&outcome, Ok(o) if o.requires_elevation),
         success: outcome.is_ok(),
     };
