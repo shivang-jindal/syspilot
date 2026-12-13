@@ -206,16 +206,18 @@ pub fn control_service(
 #[tauri::command(async)]
 pub fn get_service_rollback(state: State<'_, AppState>, name: String) -> Result<Option<Value>> {
     with_db(&state, |conn| {
-        let mut stmt = conn.prepare("SELECT name,previous_start_type,previous_status,captured_at FROM service_rollback WHERE name=?1")?;
-        stmt.query_row(rusqlite::params![name], |r| {
-            Ok(json!({
+        let mut stmt = conn.prepare(
+            "SELECT name,previous_start_type,previous_status,captured_at FROM service_rollback WHERE name=?1",
+        )?;
+        let row = stmt.query_row(rusqlite::params![name], |r| {
+            std::result::Result::<Value, rusqlite::Error>::Ok(json!({
                 "name": r.get::<_, String>(0)?,
                 "previousStartType": r.get::<_, String>(1)?,
                 "previousStatus": r.get::<_, String>(2)?,
                 "capturedAt": r.get::<_, String>(3)?,
             }))
-        })
-        .optional()
+        });
+        row.optional().map_err(AppError::from)
     })
 }
 
@@ -816,7 +818,7 @@ pub fn mark_notification_read(state: State<'_, AppState>, id: i64) -> Result<Act
             "UPDATE notification_history SET read=1 WHERE id=?1",
             rusqlite::params![id],
         )?;
-        Ok(())
+        Ok::<(), AppError>(())
     })?;
     Ok(ActionOutcome::ok("Marked as read".into()))
 }
@@ -825,7 +827,7 @@ pub fn mark_notification_read(state: State<'_, AppState>, id: i64) -> Result<Act
 pub fn clear_notifications(state: State<'_, AppState>) -> Result<ActionOutcome> {
     with_db(&state, |conn| {
         conn.execute("DELETE FROM notification_history", [])?;
-        Ok(())
+        Ok::<(), AppError>(())
     })?;
     Ok(ActionOutcome::ok("Notifications cleared".into()))
 }
