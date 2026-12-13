@@ -10,7 +10,7 @@ use tauri::State;
 use crate::db;
 use crate::error::{AppError, Result};
 use crate::platform::common::ActionOutcome;
-use crate::platform::{self, DiagnosticEvent, OsAdapter};
+use crate::platform::{self, DiagnosticEvent};
 use crate::privacy_controls;
 use crate::privilege;
 use crate::scanner;
@@ -695,7 +695,7 @@ pub fn export_metrics_csv(state: State<'_, AppState>, path: String) -> Result<Ac
 
 /// A printable, shareable HTML report written in plain language.
 #[tauri::command(async)]
-pub fn export_html_report(state: State<'_, AppState>, path: String) -> Result<ActionOutcome> {
+pub fn export_html_report(_state: State<'_, AppState>, path: String) -> Result<ActionOutcome> {
     let name = if path.trim().is_empty() {
         "syspilot-report.html".into()
     } else {
