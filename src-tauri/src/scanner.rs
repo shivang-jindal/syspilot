@@ -323,7 +323,7 @@ fn perform_scan(root: &Path, cancel: &AtomicBool, find_duplicates: bool) -> Stor
         }
     }
 
-    large.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    large.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
     large.truncate(100);
     let mut type_breakdown: Vec<TypeBreakdown> = breakdown
         .into_iter()
@@ -332,7 +332,7 @@ fn perform_scan(root: &Path, cancel: &AtomicBool, find_duplicates: bool) -> Stor
             bytes,
         })
         .collect();
-    type_breakdown.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    type_breakdown.sort_by_key(|a| std::cmp::Reverse(a.bytes));
 
     remember_scan_root(root);
     StorageScanResult {
@@ -415,7 +415,7 @@ pub fn junk_files() -> Vec<JunkFile> {
             });
         }
     }
-    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out.sort_by_key(|a| std::cmp::Reverse(a.size_bytes));
     out
 }
 
