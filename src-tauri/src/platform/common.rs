@@ -882,7 +882,9 @@ pub fn json_string(v: Option<&serde_json::Value>, key: &str) -> SupportState<Str
 }
 
 pub fn json_array(v: Option<&serde_json::Value>, key: &str) -> Vec<serde_json::Value> {
-    v.and_then(|x| x.get(key)).map(|x| as_array(x.clone())).unwrap_or_default()
+    v.and_then(|x| x.get(key))
+        .map(|x| as_array(x.clone()))
+        .unwrap_or_default()
 }
 
 /// PowerShell's `ConvertTo-Json` emits a single object instead of a one-element

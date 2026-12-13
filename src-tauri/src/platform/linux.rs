@@ -390,7 +390,12 @@ impl OsAdapter for LinuxAdapter {
             ),
             "pacman" => (
                 "pkexec",
-                vec!["pacman".into(), "-R".into(), "--noconfirm".into(), package.clone()],
+                vec![
+                    "pacman".into(),
+                    "-R".into(),
+                    "--noconfirm".into(),
+                    package.clone(),
+                ],
             ),
             _ => return Err(AppError::InvalidArgument("Unknown package source".into())),
         };
