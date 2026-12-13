@@ -245,6 +245,12 @@ fn perform_scan(root: &Path, cancel: &AtomicBool, find_duplicates: bool) -> Stor
         .max_depth(12)
         .into_iter()
         .filter_entry(|e| {
+            // The scan root itself is trusted (it was validated by
+            // `validate_root`). Test runners create roots such as `.tmpXXXX`,
+            // so pruning a dot-prefixed root would skip the whole tree.
+            if e.depth() == 0 {
+                return true;
+            }
             let name = e.file_name().to_string_lossy().to_ascii_lowercase();
             !SENSITIVE.iter().any(|x| name == *x) && !name.starts_with('.')
         })
