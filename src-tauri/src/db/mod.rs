@@ -357,7 +357,7 @@ pub fn export_json(conn: &Connection, destination: &Path) -> Result<()> {
     for table in tables {
         let mut stmt = conn.prepare(&format!("SELECT * FROM {table}"))?;
         let cols: Vec<String> = stmt
-            .columns()
+            .column_names()
             .iter()
             .map(|c| c.name().to_string())
             .collect();
