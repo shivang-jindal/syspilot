@@ -14,6 +14,25 @@ export interface AuthUser {
   photoURL: string | null;
 }
 
+const PREVIEW_USER: AuthUser = {
+  uid: 'preview-user',
+  email: 'preview@syspilot.local',
+  displayName: 'Preview User',
+  photoURL: null,
+};
+
+/**
+ * Dev-only browser preview. Only active in `npm run dev`, in a plain browser
+ * (no Tauri bridge), and only with `?previewAuth=1` in the URL. It is compiled
+ * out of production builds and never affects the desktop app's mandatory gate.
+ */
+function isBrowserPreviewAuth(): boolean {
+  return import.meta.env.DEV
+    && typeof window !== 'undefined'
+    && !('__TAURI_INTERNALS__' in window)
+    && new URLSearchParams(window.location.search).has('previewAuth');
+}
+
 const firebaseConfig = {
   apiKey: 'AIzaSyCOJTYD1aqp2phB0ZqAosJl5und6lGcFoY',
   authDomain: 'nexhigh-linux.firebaseapp.com',
@@ -59,6 +78,10 @@ export async function initAuth(onChange: (user: AuthUser | null) => void): Promi
     onChange(null);
     return () => {};
   }
+  if (isBrowserPreviewAuth()) {
+    onChange(PREVIEW_USER);
+    return () => {};
+  }
   // Keep the session across app restarts.
   await setPersistence(auth, browserLocalPersistence);
   return onAuthStateChanged(auth, (user) => onChange(mapUser(user)));
@@ -101,5 +124,6 @@ export async function signOutGoogle(): Promise<void> {
 }
 
 export function currentAuthUser(): AuthUser | null {
+  if (isBrowserPreviewAuth()) return PREVIEW_USER;
   return mapUser(auth.currentUser);
 }
