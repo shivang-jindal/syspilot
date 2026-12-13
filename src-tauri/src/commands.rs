@@ -820,7 +820,7 @@ pub fn mark_notification_read(state: State<'_, AppState>, id: i64) -> Result<Act
         )?;
         Ok::<(), AppError>(())
     })?;
-    Ok(ActionOutcome::ok("Marked as read".into()))
+    Ok(ActionOutcome::ok(String::from("Marked as read")))
 }
 
 #[tauri::command(async)]
@@ -829,7 +829,7 @@ pub fn clear_notifications(state: State<'_, AppState>) -> Result<ActionOutcome> 
         conn.execute("DELETE FROM notification_history", [])?;
         Ok::<(), AppError>(())
     })?;
-    Ok(ActionOutcome::ok("Notifications cleared".into()))
+    Ok(ActionOutcome::ok(String::from("Notifications cleared")))
 }
 
 /// Refreshes notifications from real, local signals. Deduplicates unread titles.
