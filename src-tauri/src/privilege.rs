@@ -100,7 +100,7 @@ enum Validated {
     Privacy(String, bool),
 }
 
-fn require_object<'a>(args: &'a Value) -> Result<&'a serde_json::Map<String, Value>> {
+fn require_object(args: &Value) -> Result<&serde_json::Map<String, Value>> {
     args.as_object()
         .ok_or_else(|| AppError::InvalidArgument("Arguments must be an object".into()))
 }
