@@ -310,12 +310,12 @@ fn read_disk_totals() -> Option<(u64, u64)> {
     for disk in as_array(v) {
         read = read.saturating_add(
             disk.get("DiskReadBytesPersec")
-                .and_then(Value::as_u64)
+                .and_then(serde_json::Value::as_u64)
                 .unwrap_or(0),
         );
         write = write.saturating_add(
             disk.get("DiskWriteBytesPersec")
-                .and_then(Value::as_u64)
+                .and_then(serde_json::Value::as_u64)
                 .unwrap_or(0),
         );
     }
@@ -357,6 +357,9 @@ struct DiskSampler {
     read_total: u64,
     write_total: u64,
     at: Option<SystemTime>,
+    // Used only by the Windows CIM sampler; allowed here for other targets.
+    #[allow(dead_code)]
+    cached: Option<(u64, u64)>,
 }
 static DISK_SAMPLER: OnceLock<Mutex<DiskSampler>> = OnceLock::new();
 
