@@ -69,7 +69,7 @@ export function Sidebar({ active, onSelect, version }: {
           <NavButton key={item.id} item={item} active={active} onSelect={onSelect} />
         ))}
       </nav>
-      <div className="sidebar-footer">Local-first · v{version} · No cloud account</div>
+      <div className="sidebar-footer">Local-first · v{version} · Google sign-in</div>
     </aside>
   );
 }
