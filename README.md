@@ -6,7 +6,7 @@ A local-first, cross-platform operating system management suite. One desktop con
 
 ## Design principles
 
-- **Local-first and private.** No cloud account, no subscription, no paid API. All data stays on the device.
+- **Local-first and private.** Google sign-in is required to open the app. SysPilot does not run a cloud backend or sync system data; settings, history and the local database stay on this device. Google receives the sign-in request, and optional diagnostics remain opt-in. No subscription or paid API is required.
 - **Honest data.** Missing capabilities are reported as `unsupported` / `unavailable`, never fabricated.
 - **Safe by default.** No destructive file operation without an explicit preview and confirmation. No arbitrary command execution from the UI.
 - **Least privilege.** The app runs as a normal user. Elevated operations go through a central privilege broker and native OS authorization (UAC / Service Management / polkit).
