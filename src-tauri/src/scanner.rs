@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
@@ -247,7 +248,7 @@ fn perform_scan(root: &Path, cancel: &AtomicBool, find_duplicates: bool) -> Stor
             let name = e.file_name().to_string_lossy().to_ascii_lowercase();
             !SENSITIVE.iter().any(|x| name == *x) && !name.starts_with('.')
         })
-        .filter_map(Result::ok)
+        .filter_map(|r| r.ok())
     {
         if cancel.load(Ordering::Relaxed) {
             break;
@@ -379,7 +380,7 @@ pub fn junk_files() -> Vec<JunkFile> {
             .follow_links(false)
             .max_depth(4)
             .into_iter()
-            .filter_map(Result::ok)
+            .filter_map(|r| r.ok())
         {
             if out.len() >= 500 {
                 break;
@@ -555,7 +556,7 @@ pub fn cleanup_recommendations() -> Vec<CleanupRecommendation> {
             .follow_links(false)
             .max_depth(4)
             .into_iter()
-            .filter_map(Result::ok)
+            .filter_map(|r| r.ok())
         {
             if paths.len() >= 100 {
                 break;
