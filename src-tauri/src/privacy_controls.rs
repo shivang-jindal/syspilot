@@ -20,7 +20,11 @@ use crate::platform::SupportState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Recommendation { PrivacyFirst, Balanced, Convenience }
+pub enum Recommendation {
+    PrivacyFirst,
+    Balanced,
+    Convenience,
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -622,21 +626,31 @@ const CONTROLS: &[Definition] = &[
 ];
 
 fn backup_file() -> PathBuf {
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("syspilot").join("privacy_backups.json")
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("syspilot")
+        .join("privacy_backups.json")
 }
 
 fn read_backups() -> HashMap<String, String> {
-    fs::read_to_string(backup_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    fs::read_to_string(backup_file())
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn write_backups(map: &HashMap<String, String>) -> Result<()> {
     let path = backup_file();
-    if let Some(p) = path.parent() { fs::create_dir_all(p)?; }
+    if let Some(p) = path.parent() {
+        fs::create_dir_all(p)?;
+    }
     fs::write(path, serde_json::to_string_pretty(map)?)?;
     Ok(())
 }
 
-fn q(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
+fn q(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
 
 fn read_registry(def: &Definition) -> Option<String> {
     let script = format!(
@@ -644,11 +658,17 @@ fn read_registry(def: &Definition) -> Option<String> {
         q(def.path), q(def.value), q(def.value),
     );
     let out = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script]).output().ok()?;
-    if !out.status.success() { return None; }
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
     let text = String::from_utf8_lossy(&out.stdout);
     let trimmed = text.trim();
-    if trimmed == "MISSING" || trimmed.is_empty() { return None; }
+    if trimmed == "MISSING" || trimmed.is_empty() {
+        return None;
+    }
     let v: Value = serde_json::from_str(trimmed).ok()?;
     Some(match v {
         Value::String(s) => s,
@@ -659,32 +679,50 @@ fn read_registry(def: &Definition) -> Option<String> {
 }
 
 fn definition(id: &str) -> Result<&'static Definition> {
-    CONTROLS.iter().find(|d| d.id == id)
+    CONTROLS
+        .iter()
+        .find(|d| d.id == id)
         .ok_or_else(|| AppError::InvalidArgument(format!("Unknown privacy control '{id}'")))
 }
 
 fn state_label(def: &Definition, raw: Option<&String>) -> SupportState<String> {
     match raw {
         None => SupportState::available("Not set — Windows is using its normal default".into()),
-        Some(v) if v == def.protected => SupportState::available("ON — privacy protection is active".into()),
-        Some(v) if v == def.default => SupportState::available("OFF — Windows default behaviour".into()),
+        Some(v) if v == def.protected => {
+            SupportState::available("ON — privacy protection is active".into())
+        }
+        Some(v) if v == def.default => {
+            SupportState::available("OFF — Windows default behaviour".into())
+        }
         Some(v) => SupportState::available(format!("Custom value ({v})")),
     }
 }
 
 pub fn list() -> Vec<PrivacyControl> {
-    CONTROLS.iter().map(|d| {
-        let raw = read_registry(d);
-        PrivacyControl {
-            id: d.id.into(), category: d.category.into(), title: d.title.into(),
-            what_it_is: d.what.into(), why_it_matters: d.why.into(),
-            when_on: d.on.into(), when_off: d.off.into(),
-            recommendation: d.rec, scope: if d.path.starts_with("HKCU") { "This user".into() } else { "Everyone on this PC".into() },
-            requires_elevation: d.path.starts_with("HKLM"),
-            current_state: state_label(d, raw.as_ref()),
-            setting_key: format!("{}\\ {}", d.path, d.value),
-        }
-    }).collect()
+    CONTROLS
+        .iter()
+        .map(|d| {
+            let raw = read_registry(d);
+            PrivacyControl {
+                id: d.id.into(),
+                category: d.category.into(),
+                title: d.title.into(),
+                what_it_is: d.what.into(),
+                why_it_matters: d.why.into(),
+                when_on: d.on.into(),
+                when_off: d.off.into(),
+                recommendation: d.rec,
+                scope: if d.path.starts_with("HKCU") {
+                    "This user".into()
+                } else {
+                    "Everyone on this PC".into()
+                },
+                requires_elevation: d.path.starts_with("HKLM"),
+                current_state: state_label(d, raw.as_ref()),
+                setting_key: format!("{}\\ {}", d.path, d.value),
+            }
+        })
+        .collect()
 }
 
 pub fn set(id: &str, enable_protection: bool) -> Result<ActionOutcome> {
@@ -698,38 +736,74 @@ pub fn set(id: &str, enable_protection: bool) -> Result<ActionOutcome> {
     }
     let previous = read_registry(def);
     let mut backups = read_backups();
-    backups.insert(id.to_string(), previous.clone().unwrap_or_else(|| "MISSING".into()));
+    backups.insert(
+        id.to_string(),
+        previous.clone().unwrap_or_else(|| "MISSING".into()),
+    );
     write_backups(&backups)?;
 
-    let target = if enable_protection { def.protected } else { def.default };
+    let target = if enable_protection {
+        def.protected
+    } else {
+        def.default
+    };
     // New-ItemProperty -Force creates or overwrites with an explicit type.
     // Set-ItemProperty has no -Type parameter, so it cannot be used here.
-    let (value_expr, kind) = if def.dword { (target.to_string(), "DWord") } else { (q(target), "String") };
+    let (value_expr, kind) = if def.dword {
+        (target.to_string(), "DWord")
+    } else {
+        (q(target), "String")
+    };
     let script = format!(
         "New-Item -Path {} -Force | Out-Null; New-ItemProperty -Path {} -Name {} -Value {} -PropertyType {} -Force -ErrorAction Stop | Out-Null; 'OK'",
         q(def.path), q(def.path), q(def.value), value_expr, kind,
     );
-    let out = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()?;
     if out.status.success() && String::from_utf8_lossy(&out.stdout).contains("OK") {
-        Ok(ActionOutcome::ok(format!("'{}' — {}", def.title, if enable_protection { "privacy protection turned ON" } else { "returned to Windows default" })))
+        Ok(ActionOutcome::ok(format!(
+            "'{}' — {}",
+            def.title,
+            if enable_protection {
+                "privacy protection turned ON"
+            } else {
+                "returned to Windows default"
+            }
+        )))
     } else {
-        Ok(ActionOutcome { success: false, message: String::from_utf8_lossy(&out.stderr).trim().to_string(), requires_elevation: false })
+        Ok(ActionOutcome {
+            success: false,
+            message: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            requires_elevation: false,
+        })
     }
 }
 
 pub fn restore(id: &str) -> Result<ActionOutcome> {
     let def = definition(id)?;
     let backups = read_backups();
-    let old = backups.get(id).ok_or_else(|| AppError::InvalidArgument("No saved value for this setting".into()))?;
+    let old = backups
+        .get(id)
+        .ok_or_else(|| AppError::InvalidArgument("No saved value for this setting".into()))?;
     if def.path.starts_with("HKLM") {
-        return Ok(ActionOutcome { success: false, message: "Restoring this setting needs administrator rights.".into(), requires_elevation: true });
+        return Ok(ActionOutcome {
+            success: false,
+            message: "Restoring this setting needs administrator rights.".into(),
+            requires_elevation: true,
+        });
     }
     let script = if old == "MISSING" {
-        format!("Remove-ItemProperty -Path {} -Name {} -ErrorAction SilentlyContinue; 'OK'", q(def.path), q(def.value))
+        format!(
+            "Remove-ItemProperty -Path {} -Name {} -ErrorAction SilentlyContinue; 'OK'",
+            q(def.path),
+            q(def.value)
+        )
     } else {
         let (value_expr, kind) = if def.dword {
-            let numeric = old.parse::<u32>().map(|n| n.to_string())
-                .map_err(|_| AppError::InvalidArgument("Saved value is not a valid DWORD".into()))?;
+            let numeric = old.parse::<u32>().map(|n| n.to_string()).map_err(|_| {
+                AppError::InvalidArgument("Saved value is not a valid DWORD".into())
+            })?;
             (numeric, "DWord")
         } else {
             (q(old), "String")
@@ -737,7 +811,19 @@ pub fn restore(id: &str) -> Result<ActionOutcome> {
         format!("New-Item -Path {} -Force | Out-Null; New-ItemProperty -Path {} -Name {} -Value {} -PropertyType {} -Force -ErrorAction Stop | Out-Null; 'OK'",
             q(def.path), q(def.path), q(def.value), value_expr, kind)
     };
-    let out = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
-    if out.status.success() { Ok(ActionOutcome::ok(format!("Restored '{}' to its previous value", def.title))) }
-    else { Ok(ActionOutcome { success: false, message: String::from_utf8_lossy(&out.stderr).trim().to_string(), requires_elevation: false }) }
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()?;
+    if out.status.success() {
+        Ok(ActionOutcome::ok(format!(
+            "Restored '{}' to its previous value",
+            def.title
+        )))
+    } else {
+        Ok(ActionOutcome {
+            success: false,
+            message: String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            requires_elevation: false,
+        })
+    }
 }

@@ -13,12 +13,16 @@ use crate::error::{AppError, Result};
 pub const SCHEMA_VERSION: i64 = 3;
 
 pub fn default_path() -> PathBuf {
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))
-        .join("syspilot").join("syspilot.db")
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("syspilot")
+        .join("syspilot.db")
 }
 
 pub fn open(path: &Path) -> Result<Connection> {
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let conn = Connection::open(path)?;
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
@@ -212,7 +216,9 @@ CREATE TABLE IF NOT EXISTS service_rollback (
 "#;
 
 pub fn migrate(conn: &Connection) -> Result<()> {
-    let version: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap_or(0);
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap_or(0);
     if version < 1 {
         conn.execute_batch(MIGRATION_1)?;
         conn.execute(
@@ -235,7 +241,9 @@ pub fn migrate(conn: &Connection) -> Result<()> {
             params![3, Utc::now().to_rfc3339(), "Service rollback information"],
         )?;
     }
-    if version < SCHEMA_VERSION { conn.pragma_update(None, "user_version", SCHEMA_VERSION)?; }
+    if version < SCHEMA_VERSION {
+        conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    }
     seed_tasks(conn)?;
     Ok(())
 }
@@ -243,10 +251,38 @@ pub fn migrate(conn: &Connection) -> Result<()> {
 fn seed_tasks(conn: &Connection) -> Result<()> {
     let now = Utc::now().to_rfc3339();
     let tasks = [
-        ("report-daily", "Daily system report", "Generate a local report of system health and inventory", "generate_report", "daily 09:00", 0),
-        ("temp-files-weekly", "Weekly temporary-file report", "List temporary files older than 7 days for review (never auto-deletes)", "temp_file_report", "weekly", 1),
-        ("startup-check", "Startup change check", "Record the current startup inventory for comparison", "startup_snapshot", "daily", 0),
-        ("update-check", "Update status check", "Read update status from the native OS service", "update_status_check", "daily", 0),
+        (
+            "report-daily",
+            "Daily system report",
+            "Generate a local report of system health and inventory",
+            "generate_report",
+            "daily 09:00",
+            0,
+        ),
+        (
+            "temp-files-weekly",
+            "Weekly temporary-file report",
+            "List temporary files older than 7 days for review (never auto-deletes)",
+            "temp_file_report",
+            "weekly",
+            1,
+        ),
+        (
+            "startup-check",
+            "Startup change check",
+            "Record the current startup inventory for comparison",
+            "startup_snapshot",
+            "daily",
+            0,
+        ),
+        (
+            "update-check",
+            "Update status check",
+            "Read update status from the native OS service",
+            "update_status_check",
+            "daily",
+            0,
+        ),
     ];
     for (id, name, desc, op, schedule, confirm) in tasks {
         conn.execute(
@@ -260,19 +296,30 @@ fn seed_tasks(conn: &Connection) -> Result<()> {
 
 pub fn integrity_check(conn: &Connection) -> Result<String> {
     let result: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
-    if result.eq_ignore_ascii_case("ok") { Ok(result) }
-    else { Err(AppError::Other(format!("Database integrity check failed: {result}"))) }
+    if result.eq_ignore_ascii_case("ok") {
+        Ok(result)
+    } else {
+        Err(AppError::Other(format!(
+            "Database integrity check failed: {result}"
+        )))
+    }
 }
 
 pub fn backup(conn: &Connection, destination: &Path) -> Result<()> {
-    if let Some(parent) = destination.parent() { fs::create_dir_all(parent)?; }
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let dest = destination.to_string_lossy().to_string();
     conn.execute("VACUUM INTO ?1", params![dest])?;
     Ok(())
 }
 
 pub fn restore(source: &Path, destination: &Path) -> Result<()> {
-    if !source.exists() { return Err(AppError::InvalidArgument("Backup file does not exist".into())); }
+    if !source.exists() {
+        return Err(AppError::InvalidArgument(
+            "Backup file does not exist".into(),
+        ));
+    }
     let tmp = destination.with_extension("restore-tmp");
     fs::copy(source, &tmp)?;
     // Validate the candidate before replacing the live database.
@@ -287,36 +334,62 @@ pub fn restore(source: &Path, destination: &Path) -> Result<()> {
 
 pub fn export_json(conn: &Connection, destination: &Path) -> Result<()> {
     let tables = [
-        "app_settings", "monitoring_preferences", "device_profiles", "hardware_snapshots",
-        "performance_history", "installed_applications", "startup_inventory", "service_inventory",
-        "storage_scan_jobs", "storage_scan_results", "diagnostic_reports", "scheduled_tasks",
-        "task_execution_history", "authorized_actions", "action_audit_log", "notification_history",
+        "app_settings",
+        "monitoring_preferences",
+        "device_profiles",
+        "hardware_snapshots",
+        "performance_history",
+        "installed_applications",
+        "startup_inventory",
+        "service_inventory",
+        "storage_scan_jobs",
+        "storage_scan_results",
+        "diagnostic_reports",
+        "scheduled_tasks",
+        "task_execution_history",
+        "authorized_actions",
+        "action_audit_log",
+        "notification_history",
     ];
     let mut root = serde_json::Map::new();
     root.insert("exportedAt".into(), json!(Utc::now().to_rfc3339()));
     root.insert("schemaVersion".into(), json!(SCHEMA_VERSION));
     for table in tables {
         let mut stmt = conn.prepare(&format!("SELECT * FROM {table}"))?;
-        let cols: Vec<String> = stmt.columns().iter().map(|c| c.name().to_string()).collect();
+        let cols: Vec<String> = stmt
+            .columns()
+            .iter()
+            .map(|c| c.name().to_string())
+            .collect();
         let rows = stmt.query_map([], |row| {
             let mut obj = serde_json::Map::new();
             for (i, col) in cols.iter().enumerate() {
-                let value: String = row.get::<_, rusqlite::types::Value>(i)
+                let value: String = row
+                    .get::<_, rusqlite::types::Value>(i)
                     .map(|v| match v {
                         rusqlite::types::Value::Text(s) => s,
                         rusqlite::types::Value::Null => String::new(),
                         rusqlite::types::Value::Integer(n) => n.to_string(),
                         rusqlite::types::Value::Real(n) => n.to_string(),
                         rusqlite::types::Value::Blob(b) => format!("<{} bytes>", b.len()),
-                    }).unwrap_or_default();
+                    })
+                    .unwrap_or_default();
                 obj.insert(col.clone(), json!(value));
             }
             Ok(serde_json::Value::Object(obj))
         })?;
-        root.insert(table.into(), json!(rows.collect::<std::result::Result<Vec<_>, _>>()?));
+        root.insert(
+            table.into(),
+            json!(rows.collect::<std::result::Result<Vec<_>, _>>()?),
+        );
     }
-    if let Some(parent) = destination.parent() { fs::create_dir_all(parent)?; }
-    fs::write(destination, serde_json::to_string_pretty(&serde_json::Value::Object(root))?)?;
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    fs::write(
+        destination,
+        serde_json::to_string_pretty(&serde_json::Value::Object(root))?,
+    )?;
     Ok(())
 }
 
@@ -346,7 +419,13 @@ pub fn audit(conn: &Connection, entry: &crate::privilege::AuditEntry) -> Result<
 }
 
 pub fn get_setting(conn: &Connection, key: &str) -> Result<Option<String>> {
-    Ok(conn.query_row("SELECT value FROM app_settings WHERE key = ?1", params![key], |r| r.get(0)).optional()?)
+    Ok(conn
+        .query_row(
+            "SELECT value FROM app_settings WHERE key = ?1",
+            params![key],
+            |r| r.get(0),
+        )
+        .optional()?)
 }
 
 pub fn set_setting(conn: &Connection, key: &str, value: &str) -> Result<()> {
@@ -366,13 +445,33 @@ mod tests {
     fn schema_creates_all_required_tables() {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn).unwrap();
-        let tables = ["app_settings", "monitoring_preferences", "device_profiles", "hardware_snapshots",
-            "performance_history", "installed_applications", "startup_inventory", "service_inventory",
-            "storage_scan_jobs", "storage_scan_results", "diagnostic_reports", "scheduled_tasks",
-            "task_execution_history", "authorized_actions", "action_audit_log", "notification_history",
-            "database_migrations"];
+        let tables = [
+            "app_settings",
+            "monitoring_preferences",
+            "device_profiles",
+            "hardware_snapshots",
+            "performance_history",
+            "installed_applications",
+            "startup_inventory",
+            "service_inventory",
+            "storage_scan_jobs",
+            "storage_scan_results",
+            "diagnostic_reports",
+            "scheduled_tasks",
+            "task_execution_history",
+            "authorized_actions",
+            "action_audit_log",
+            "notification_history",
+            "database_migrations",
+        ];
         for t in tables {
-            let n: i64 = conn.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1", params![t], |r| r.get(0)).unwrap();
+            let n: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                    params![t],
+                    |r| r.get(0),
+                )
+                .unwrap();
             assert_eq!(n, 1, "missing table {t}");
         }
         assert_eq!(integrity_check(&conn).unwrap(), "ok");
@@ -383,7 +482,9 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         migrate(&conn).unwrap();
         migrate(&conn).unwrap();
-        let v: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        let v: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
         assert_eq!(v, SCHEMA_VERSION);
     }
 
@@ -393,7 +494,10 @@ mod tests {
         migrate(&conn).unwrap();
         assert_eq!(get_setting(&conn, "theme").unwrap(), None);
         set_setting(&conn, "theme", "light").unwrap();
-        assert_eq!(get_setting(&conn, "theme").unwrap().as_deref(), Some("light"));
+        assert_eq!(
+            get_setting(&conn, "theme").unwrap().as_deref(),
+            Some("light")
+        );
     }
 
     #[test]
@@ -405,6 +509,9 @@ mod tests {
         set_setting(&conn, "theme", "dark").unwrap();
         backup(&conn, &dst).unwrap();
         let restored = open(&dst).unwrap();
-        assert_eq!(get_setting(&restored, "theme").unwrap().as_deref(), Some("dark"));
+        assert_eq!(
+            get_setting(&restored, "theme").unwrap().as_deref(),
+            Some("dark")
+        );
     }
 }

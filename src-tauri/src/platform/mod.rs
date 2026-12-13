@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppError, Result};
 
 pub mod common;
-pub mod windows;
-pub mod macos;
 pub mod linux;
+pub mod macos;
+pub mod windows;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -27,9 +27,19 @@ pub enum SupportState<T> {
 }
 
 impl<T> SupportState<T> {
-    pub fn available(value: T) -> Self { Self::Available { value } }
-    pub fn unsupported(reason: impl Into<String>) -> Self { Self::Unsupported { reason: reason.into() } }
-    pub fn unavailable(reason: impl Into<String>) -> Self { Self::Unavailable { reason: reason.into() } }
+    pub fn available(value: T) -> Self {
+        Self::Available { value }
+    }
+    pub fn unsupported(reason: impl Into<String>) -> Self {
+        Self::Unsupported {
+            reason: reason.into(),
+        }
+    }
+    pub fn unavailable(reason: impl Into<String>) -> Self {
+        Self::Unavailable {
+            reason: reason.into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -394,31 +404,45 @@ pub trait OsAdapter: Send + Sync {
     }
 
     fn startup_entries(&self) -> Result<Vec<StartupEntry>> {
-        Err(AppError::Unsupported("Startup inventory is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Startup inventory is not implemented on this platform".into(),
+        ))
     }
 
     fn set_startup_enabled(&self, _id: &str, _enabled: bool) -> Result<common::ActionOutcome> {
-        Err(AppError::Unsupported("Startup changes are not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Startup changes are not implemented on this platform".into(),
+        ))
     }
 
     fn restore_startup_entry(&self, _id: &str) -> Result<common::ActionOutcome> {
-        Err(AppError::Unsupported("Startup restore is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Startup restore is not implemented on this platform".into(),
+        ))
     }
 
     fn services(&self) -> Result<Vec<ServiceInfo>> {
-        Err(AppError::Unsupported("Service inventory is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Service inventory is not implemented on this platform".into(),
+        ))
     }
 
     fn control_service(&self, _name: &str, _action: &str) -> Result<common::ActionOutcome> {
-        Err(AppError::Unsupported("Service control is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Service control is not implemented on this platform".into(),
+        ))
     }
 
     fn installed_applications(&self) -> Result<Vec<InstalledApplication>> {
-        Err(AppError::Unsupported("Application inventory is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Application inventory is not implemented on this platform".into(),
+        ))
     }
 
     fn uninstall_application(&self, _id: &str) -> Result<common::ActionOutcome> {
-        Err(AppError::Unsupported("Application uninstall is not implemented on this platform".into()))
+        Err(AppError::Unsupported(
+            "Application uninstall is not implemented on this platform".into(),
+        ))
     }
 
     fn storage_volumes(&self) -> Result<Vec<StorageVolume>> {
@@ -446,14 +470,20 @@ pub trait OsAdapter: Send + Sync {
     }
 
     fn open_native_update_settings(&self) -> Result<common::ActionOutcome> {
-        Err(AppError::Unsupported("No native update UI integration on this platform".into()))
+        Err(AppError::Unsupported(
+            "No native update UI integration on this platform".into(),
+        ))
     }
 
     fn security_overview(&self) -> Result<SecurityOverview> {
         Ok(common::unknown_security_overview())
     }
 
-    fn diagnostic_events(&self, _level: Option<&str>, _limit: usize) -> Result<Vec<DiagnosticEvent>> {
+    fn diagnostic_events(
+        &self,
+        _level: Option<&str>,
+        _limit: usize,
+    ) -> Result<Vec<DiagnosticEvent>> {
         Ok(Vec::new())
     }
 }
@@ -461,11 +491,19 @@ pub trait OsAdapter: Send + Sync {
 /// Selects the adapter for the current compile target.
 pub fn current_adapter() -> Box<dyn OsAdapter> {
     #[cfg(target_os = "windows")]
-    { Box::new(windows::WindowsAdapter) }
+    {
+        Box::new(windows::WindowsAdapter)
+    }
     #[cfg(target_os = "macos")]
-    { Box::new(macos::MacOsAdapter) }
+    {
+        Box::new(macos::MacOsAdapter)
+    }
     #[cfg(target_os = "linux")]
-    { Box::new(linux::LinuxAdapter) }
+    {
+        Box::new(linux::LinuxAdapter)
+    }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-    { Box::new(linux::LinuxAdapter) }
+    {
+        Box::new(linux::LinuxAdapter)
+    }
 }

@@ -39,7 +39,10 @@ impl serde::Serialize for AppError {
         let mut s = serializer.serialize_struct("AppError", 3)?;
         s.serialize_field("kind", self.kind())?;
         s.serialize_field("message", &self.to_string())?;
-        s.serialize_field("requiresElevation", &matches!(self, AppError::Permission(_)))?;
+        s.serialize_field(
+            "requiresElevation",
+            &matches!(self, AppError::Permission(_)),
+        )?;
         s.end()
     }
 }

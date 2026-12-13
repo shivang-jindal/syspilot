@@ -18,7 +18,10 @@ use crate::error::{AppError, Result};
 pub struct WindowsAdapter;
 
 fn ps(script: &str) -> Result<Value> {
-    common::run_json_command("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", script])
+    common::run_json_command(
+        "powershell.exe",
+        &["-NoProfile", "-NonInteractive", "-Command", script],
+    )
 }
 
 /// Escape a value for inclusion in a single-quoted PowerShell string.
@@ -27,8 +30,11 @@ fn q(s: &str) -> String {
 }
 
 fn which(program: &str) -> bool {
-    Command::new("where.exe").arg(program).output()
-        .map(|o| o.status.success()).unwrap_or(false)
+    Command::new("where.exe")
+        .arg(program)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 /// winget JSON layout varies by version; collect any object that looks like a package.
@@ -37,8 +43,12 @@ fn winget_packages(v: &Value) -> Vec<Value> {
         Value::Array(a) => a.iter().flat_map(winget_packages).collect(),
         Value::Object(m) => {
             let mut found = Vec::new();
-            if m.contains_key("Id") && m.contains_key("Name") { found.push(v.clone()); }
-            for value in m.values() { found.extend(winget_packages(value)); }
+            if m.contains_key("Id") && m.contains_key("Name") {
+                found.push(v.clone());
+            }
+            for value in m.values() {
+                found.extend(winget_packages(value));
+            }
             found
         }
         _ => Vec::new(),
@@ -46,7 +56,9 @@ fn winget_packages(v: &Value) -> Vec<Value> {
 }
 
 fn app_data() -> PathBuf {
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("syspilot")
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("syspilot")
 }
 
 fn backup_file() -> PathBuf {
@@ -55,38 +67,67 @@ fn backup_file() -> PathBuf {
 
 fn read_backups() -> HashMap<String, StartupEntry> {
     fs::read_to_string(backup_file())
-        .ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 fn write_backups(map: &HashMap<String, StartupEntry>) -> Result<()> {
     let path = backup_file();
-    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
     fs::write(path, serde_json::to_string_pretty(map)?)?;
     Ok(())
 }
 
 /// Writes only the documented current-user Run key. The value name is validated
 /// and the command is taken from the audited inventory, never from free-form UI input.
-fn set_user_run_key(name: &str, location: &str, enabled: bool, command: &str) -> Result<ActionOutcome> {
+fn set_user_run_key(
+    name: &str,
+    location: &str,
+    enabled: bool,
+    command: &str,
+) -> Result<ActionOutcome> {
     let loc = location.trim().replace('/', "\\");
     if !loc.eq_ignore_ascii_case("HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run") {
         return Err(AppError::Permission(
             "Only the current user's Run key can be changed without elevation; system-wide entries require administrator authorization".into(),
         ));
     }
-    if name.is_empty() || name.len() > 256 || !Regex::new(r"^[A-Za-z0-9 ._()&+\-]+$").unwrap().is_match(name) {
-        return Err(AppError::InvalidArgument("Invalid startup value name".into()));
+    if name.is_empty()
+        || name.len() > 256
+        || !Regex::new(r"^[A-Za-z0-9 ._()&+\-]+$")
+            .unwrap()
+            .is_match(name)
+    {
+        return Err(AppError::InvalidArgument(
+            "Invalid startup value name".into(),
+        ));
     }
     let path = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     let script = if enabled {
-        format!("Set-ItemProperty -Path {} -Name {} -Value {} -ErrorAction Stop; 'OK'", q(path), q(name), q(command))
+        format!(
+            "Set-ItemProperty -Path {} -Name {} -Value {} -ErrorAction Stop; 'OK'",
+            q(path),
+            q(name),
+            q(command)
+        )
     } else {
-        format!("Remove-ItemProperty -Path {} -Name {} -ErrorAction SilentlyContinue; 'OK'", q(path), q(name))
+        format!(
+            "Remove-ItemProperty -Path {} -Name {} -ErrorAction SilentlyContinue; 'OK'",
+            q(path),
+            q(name)
+        )
     };
     let out = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()?;
     if out.status.success() && String::from_utf8_lossy(&out.stdout).contains("OK") {
-        Ok(ActionOutcome::ok(format!("Startup entry '{name}' {}", if enabled { "enabled" } else { "disabled" })))
+        Ok(ActionOutcome::ok(format!(
+            "Startup entry '{name}' {}",
+            if enabled { "enabled" } else { "disabled" }
+        )))
     } else {
         Ok(ActionOutcome {
             success: false,
@@ -99,7 +140,9 @@ fn set_user_run_key(name: &str, location: &str, enabled: bool, command: &str) ->
 fn validate_name(name: &str) -> Result<String> {
     let n = name.trim();
     if n.is_empty() || n.len() > 256 || !Regex::new(r"^[A-Za-z0-9._\- ]+$").unwrap().is_match(n) {
-        return Err(AppError::InvalidArgument("Invalid Windows identifier".into()));
+        return Err(AppError::InvalidArgument(
+            "Invalid Windows identifier".into(),
+        ));
     }
     Ok(n.to_string())
 }
@@ -110,7 +153,11 @@ static OWNER_CACHE: OnceLock<Mutex<(SystemTime, HashMap<u32, String>)>> = OnceLo
 fn process_owners() -> HashMap<u32, String> {
     let cache = OWNER_CACHE.get_or_init(|| Mutex::new((SystemTime::UNIX_EPOCH, HashMap::new())));
     if let Ok(c) = cache.lock() {
-        if SystemTime::now().duration_since(c.0).unwrap_or(Duration::ZERO) < Duration::from_secs(15) {
+        if SystemTime::now()
+            .duration_since(c.0)
+            .unwrap_or(Duration::ZERO)
+            < Duration::from_secs(15)
+        {
             return c.1.clone();
         }
     }
@@ -120,16 +167,22 @@ fn process_owners() -> HashMap<u32, String> {
         for item in common::as_array(v) {
             let pid = item.get("ProcessId").and_then(Value::as_u64).unwrap_or(0) as u32;
             if let Some(owner) = item.get("Owner").and_then(Value::as_str) {
-                if pid > 0 && !owner.is_empty() { map.insert(pid, owner.to_string()); }
+                if pid > 0 && !owner.is_empty() {
+                    map.insert(pid, owner.to_string());
+                }
             }
         }
     }
-    if let Ok(mut c) = cache.lock() { *c = (SystemTime::now(), map.clone()); }
+    if let Ok(mut c) = cache.lock() {
+        *c = (SystemTime::now(), map.clone());
+    }
     map
 }
 
 impl OsAdapter for WindowsAdapter {
-    fn platform(&self) -> Platform { Platform::Windows }
+    fn platform(&self) -> Platform {
+        Platform::Windows
+    }
 
     fn processes(&self, page: usize, page_size: usize, search: &str) -> Result<Paged<ProcessInfo>> {
         let mut result = common::processes(page, page_size, search)?;
@@ -217,12 +270,24 @@ impl OsAdapter for WindowsAdapter {
             }
         }
         // Enumerate user Startup folder directly so disabled (.disabled) entries appear too.
-        if let Some(dir) = dirs::data_dir().map(|d| d.join("Microsoft").join("Windows").join("Start Menu").join("Programs").join("Startup")) {
+        if let Some(dir) = dirs::data_dir().map(|d| {
+            d.join("Microsoft")
+                .join("Windows")
+                .join("Start Menu")
+                .join("Programs")
+                .join("Startup")
+        }) {
             if let Ok(rd) = fs::read_dir(&dir) {
                 for e in rd.flatten() {
                     let path = e.path();
-                    let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
-                    if name.is_empty() { continue; }
+                    let name = path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_string();
+                    if name.is_empty() {
+                        continue;
+                    }
                     let enabled = !name.to_ascii_lowercase().ends_with(".disabled");
                     entries.push(StartupEntry {
                         id: format!("folder:{}", path.display()),
@@ -233,7 +298,10 @@ impl OsAdapter for WindowsAdapter {
                         enabled,
                         scope: "user".into(),
                         can_disable: true,
-                        details: SupportState::available("Disable renames the shortcut to .disabled instead of deleting it".into()),
+                        details: SupportState::available(
+                            "Disable renames the shortcut to .disabled instead of deleting it"
+                                .into(),
+                        ),
                     });
                 }
             }
@@ -245,7 +313,9 @@ impl OsAdapter for WindowsAdapter {
 
     fn set_startup_enabled(&self, id: &str, enabled: bool) -> Result<ActionOutcome> {
         if !id.starts_with("folder:") && !id.starts_with("cim:") {
-            return Err(AppError::InvalidArgument("Unsupported startup entry identifier".into()));
+            return Err(AppError::InvalidArgument(
+                "Unsupported startup entry identifier".into(),
+            ));
         }
         let entry = self.startup_entries()?.into_iter().find(|e| e.id == id);
         if let Some(e) = &entry {
@@ -256,14 +326,38 @@ impl OsAdapter for WindowsAdapter {
         if let Some(path) = id.strip_prefix("folder:") {
             let p = PathBuf::from(path);
             // Only rename files inside the user Startup folder.
-            let allowed = dirs::data_dir().map(|d| d.join("Microsoft").join("Windows").join("Start Menu").join("Programs").join("Startup")).unwrap_or_default();
+            let allowed = dirs::data_dir()
+                .map(|d| {
+                    d.join("Microsoft")
+                        .join("Windows")
+                        .join("Start Menu")
+                        .join("Programs")
+                        .join("Startup")
+                })
+                .unwrap_or_default();
             if !p.starts_with(&allowed) {
-                return Err(AppError::InvalidArgument("Refusing to modify a path outside the Startup folder".into()));
+                return Err(AppError::InvalidArgument(
+                    "Refusing to modify a path outside the Startup folder".into(),
+                ));
             }
-            let from = if enabled { PathBuf::from(format!("{}.disabled", p.display())) } else { p.clone() };
-            let to = if enabled { p.clone() } else { PathBuf::from(format!("{}.disabled", p.display())) };
-            if from.exists() { fs::rename(&from, &to)?; }
-            return Ok(ActionOutcome::ok(format!("Startup entry '{}' {}", entry_name(&entry_or_default(id)), if enabled { "enabled" } else { "disabled" })));
+            let from = if enabled {
+                PathBuf::from(format!("{}.disabled", p.display()))
+            } else {
+                p.clone()
+            };
+            let to = if enabled {
+                p.clone()
+            } else {
+                PathBuf::from(format!("{}.disabled", p.display()))
+            };
+            if from.exists() {
+                fs::rename(&from, &to)?;
+            }
+            return Ok(ActionOutcome::ok(format!(
+                "Startup entry '{}' {}",
+                entry_name(&entry_or_default(id)),
+                if enabled { "enabled" } else { "disabled" }
+            )));
         }
         let rest = id.strip_prefix("cim:").unwrap_or_default();
         let (location, name) = rest.rsplit_once(':').unwrap_or((rest, ""));
@@ -273,7 +367,9 @@ impl OsAdapter for WindowsAdapter {
 
     fn restore_startup_entry(&self, id: &str) -> Result<ActionOutcome> {
         let backups = read_backups();
-        let entry = backups.get(id).ok_or_else(|| AppError::InvalidArgument("No previous configuration recorded for this entry".into()))?;
+        let entry = backups.get(id).ok_or_else(|| {
+            AppError::InvalidArgument("No previous configuration recorded for this entry".into())
+        })?;
         if let Some(rest) = id.strip_prefix("cim:") {
             let (location, name) = rest.rsplit_once(':').unwrap_or((rest, ""));
             return set_user_run_key(name, location, entry.enabled, &entry.command);
@@ -285,22 +381,53 @@ impl OsAdapter for WindowsAdapter {
         let v = ps("Get-CimInstance Win32_Service | Select-Object Name,DisplayName,Description,State,StartMode,PathName,Dependencies | ConvertTo-Json -Compress -Depth 2")?;
         let mut out = Vec::new();
         for item in common::as_array(v) {
-            let name = common::json_string(Some(&item), "Name").status_value().unwrap_or_default();
-            if name.is_empty() { continue; }
-            let state = common::json_string(Some(&item), "State").status_value().unwrap_or_else(|| "unknown".into()).to_ascii_lowercase();
-            let display = common::json_string(Some(&item), "DisplayName").status_value().unwrap_or_else(|| name.clone());
-            let critical = matches!(name.to_ascii_lowercase().as_str(),
-                "lanmanworkstation" | "lanmanserver" | "dhcp" | "dnsclient" | "eventlog" | "plugplay" |
-                "power" | "rpcss" | "winmgmt" | "wininit" | "services" | "lsass");
+            let name = common::json_string(Some(&item), "Name")
+                .status_value()
+                .unwrap_or_default();
+            if name.is_empty() {
+                continue;
+            }
+            let state = common::json_string(Some(&item), "State")
+                .status_value()
+                .unwrap_or_else(|| "unknown".into())
+                .to_ascii_lowercase();
+            let display = common::json_string(Some(&item), "DisplayName")
+                .status_value()
+                .unwrap_or_else(|| name.clone());
+            let critical = matches!(
+                name.to_ascii_lowercase().as_str(),
+                "lanmanworkstation"
+                    | "lanmanserver"
+                    | "dhcp"
+                    | "dnsclient"
+                    | "eventlog"
+                    | "plugplay"
+                    | "power"
+                    | "rpcss"
+                    | "winmgmt"
+                    | "wininit"
+                    | "services"
+                    | "lsass"
+            );
             out.push(ServiceInfo {
                 name: name.clone(),
                 display_name: display,
                 description: common::json_string(Some(&item), "Description"),
-                status: match state.as_str() { "running" => "running", "stopped" => "stopped", "paused" => "paused", _ => "unknown" }.into(),
-                start_type: common::json_string(Some(&item), "StartMode").status_value().unwrap_or_else(|| "unknown".into()),
+                status: match state.as_str() {
+                    "running" => "running",
+                    "stopped" => "stopped",
+                    "paused" => "paused",
+                    _ => "unknown",
+                }
+                .into(),
+                start_type: common::json_string(Some(&item), "StartMode")
+                    .status_value()
+                    .unwrap_or_else(|| "unknown".into()),
                 dependencies: SupportState::available(
-                    common::json_array(Some(&item), "Dependencies").into_iter()
-                        .filter_map(|d| d.as_str().map(str::to_string)).collect()
+                    common::json_array(Some(&item), "Dependencies")
+                        .into_iter()
+                        .filter_map(|d| d.as_str().map(str::to_string))
+                        .collect(),
                 ),
                 is_system_critical: critical,
                 can_control: !critical,
@@ -312,22 +439,40 @@ impl OsAdapter for WindowsAdapter {
     fn control_service(&self, name: &str, action: &str) -> Result<ActionOutcome> {
         let name = validate_name(name)?;
         let verb = match action {
-            "start" => "Start-Service", "stop" => "Stop-Service", "restart" => "Restart-Service",
-            _ => return Err(AppError::InvalidArgument("Unsupported service action".into())),
+            "start" => "Start-Service",
+            "stop" => "Stop-Service",
+            "restart" => "Restart-Service",
+            _ => {
+                return Err(AppError::InvalidArgument(
+                    "Unsupported service action".into(),
+                ))
+            }
         };
-        let svc = self.services()?.into_iter().find(|s| s.name.eq_ignore_ascii_case(&name))
+        let svc = self
+            .services()?
+            .into_iter()
+            .find(|s| s.name.eq_ignore_ascii_case(&name))
             .ok_or_else(|| AppError::InvalidArgument("Service not found in inventory".into()))?;
         if svc.is_system_critical {
-            return Err(AppError::Permission(format!("Refusing to control system-critical service '{name}'")));
+            return Err(AppError::Permission(format!(
+                "Refusing to control system-critical service '{name}'"
+            )));
         }
         let script = format!("{} -Name {} -Force -ErrorAction Stop; 'OK'", verb, q(&name));
         let output = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script]).output()?;
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .output()?;
         let text = String::from_utf8_lossy(&output.stdout);
         if output.status.success() && text.contains("OK") {
-            Ok(ActionOutcome::elevated(format!("{action} completed for service '{name}'")))
+            Ok(ActionOutcome::elevated(format!(
+                "{action} completed for service '{name}'"
+            )))
         } else {
-            Ok(ActionOutcome { success: false, message: String::from_utf8_lossy(&output.stderr).trim().to_string(), requires_elevation: true })
+            Ok(ActionOutcome {
+                success: false,
+                message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
+                requires_elevation: true,
+            })
         }
     }
 
@@ -339,9 +484,15 @@ impl OsAdapter for WindowsAdapter {
         let v = ps(&script)?;
         let mut out = Vec::new();
         for item in common::as_array(v) {
-            let name = common::json_string(Some(&item), "DisplayName").status_value().unwrap_or_default();
-            if name.is_empty() { continue; }
-            let key = common::json_string(Some(&item), "PSChildName").status_value().unwrap_or_default();
+            let name = common::json_string(Some(&item), "DisplayName")
+                .status_value()
+                .unwrap_or_default();
+            if name.is_empty() {
+                continue;
+            }
+            let key = common::json_string(Some(&item), "PSChildName")
+                .status_value()
+                .unwrap_or_default();
             out.push(InstalledApplication {
                 id: format!("reg:{key}"),
                 name,
@@ -350,7 +501,9 @@ impl OsAdapter for WindowsAdapter {
                 install_location: common::json_string(Some(&item), "InstallLocation"),
                 install_date: common::json_string(Some(&item), "InstallDate"),
                 source: "Registry".into(),
-                package_identifier: SupportState::unsupported("No winget package identifier is registered"),
+                package_identifier: SupportState::unsupported(
+                    "No winget package identifier is registered",
+                ),
                 update_status: "unknown".into(),
                 can_uninstall: true,
             });
@@ -358,31 +511,60 @@ impl OsAdapter for WindowsAdapter {
         // winget is optional: read it only when installed. The JSON output
         // format is used when available; otherwise the table is parsed.
         if which("winget") {
-            if let Ok(v) = common::run_json_command("winget", &[
-                "list", "--accept-source-agreements", "--disable-interactivity", "--output", "json",
-            ]) {
+            if let Ok(v) = common::run_json_command(
+                "winget",
+                &[
+                    "list",
+                    "--accept-source-agreements",
+                    "--disable-interactivity",
+                    "--output",
+                    "json",
+                ],
+            ) {
                 for item in winget_packages(&v) {
-                    let name = item.get("Name").and_then(Value::as_str).unwrap_or("").to_string();
-                    let pkg_id = item.get("Id").and_then(Value::as_str).unwrap_or("").to_string();
-                    if name.is_empty() || pkg_id.is_empty() { continue; }
+                    let name = item
+                        .get("Name")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let pkg_id = item
+                        .get("Id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    if name.is_empty() || pkg_id.is_empty() {
+                        continue;
+                    }
                     let version = item.get("Version").and_then(Value::as_str).unwrap_or("");
                     let available = item.get("Available").and_then(Value::as_str).unwrap_or("");
-                    if let Some(existing) = out.iter_mut().find(|a| a.name.eq_ignore_ascii_case(&name)) {
+                    if let Some(existing) =
+                        out.iter_mut().find(|a| a.name.eq_ignore_ascii_case(&name))
+                    {
                         existing.package_identifier = SupportState::available(pkg_id.clone());
                         existing.id = format!("winget:{pkg_id}");
                         existing.source = "Registry + winget".into();
-                        if !available.is_empty() && available != version { existing.update_status = "update-available".into(); }
+                        if !available.is_empty() && available != version {
+                            existing.update_status = "update-available".into();
+                        }
                     } else {
                         out.push(InstalledApplication {
                             id: format!("winget:{pkg_id}"),
                             name,
-                            version: if version.is_empty() { SupportState::unavailable("No version reported") } else { SupportState::available(version.into()) },
+                            version: if version.is_empty() {
+                                SupportState::unavailable("No version reported")
+                            } else {
+                                SupportState::available(version.into())
+                            },
                             publisher: SupportState::unavailable("Not reported by winget"),
                             install_location: SupportState::unavailable("Not reported by winget"),
                             install_date: SupportState::unavailable("Not reported"),
                             source: "winget".into(),
                             package_identifier: SupportState::available(pkg_id),
-                            update_status: if !available.is_empty() && available != version { "update-available".into() } else { "unknown".into() },
+                            update_status: if !available.is_empty() && available != version {
+                                "update-available".into()
+                            } else {
+                                "unknown".into()
+                            },
                             can_uninstall: true,
                         });
                     }
@@ -396,30 +578,50 @@ impl OsAdapter for WindowsAdapter {
     fn uninstall_application(&self, id: &str) -> Result<ActionOutcome> {
         if let Some(pkg) = id.strip_prefix("winget:") {
             // Package IDs come from winget's own inventory and are token-validated.
-            if pkg.is_empty() || pkg.len() > 128 || !Regex::new(r"^[A-Za-z0-9._\-]+$").unwrap().is_match(pkg) {
-                return Err(AppError::InvalidArgument("Invalid winget package identifier".into()));
+            if pkg.is_empty()
+                || pkg.len() > 128
+                || !Regex::new(r"^[A-Za-z0-9._\-]+$").unwrap().is_match(pkg)
+            {
+                return Err(AppError::InvalidArgument(
+                    "Invalid winget package identifier".into(),
+                ));
             }
-            let out = Command::new("winget").args([
-                "uninstall", "--id", pkg, "--silent",
-                "--accept-package-agreements", "--accept-source-agreements",
-                "--disable-interactivity",
-            ]).output()?;
+            let out = Command::new("winget")
+                .args([
+                    "uninstall",
+                    "--id",
+                    pkg,
+                    "--silent",
+                    "--accept-package-agreements",
+                    "--accept-source-agreements",
+                    "--disable-interactivity",
+                ])
+                .output()?;
             if out.status.success() {
-                return Ok(ActionOutcome::elevated(format!("winget uninstalled '{pkg}'")));
+                return Ok(ActionOutcome::elevated(format!(
+                    "winget uninstalled '{pkg}'"
+                )));
             }
             return Ok(ActionOutcome {
                 success: false,
                 message: String::from_utf8_lossy(&out.stdout).trim().to_string()
-                    + " " + String::from_utf8_lossy(&out.stderr).trim(),
+                    + " "
+                    + String::from_utf8_lossy(&out.stderr).trim(),
                 requires_elevation: true,
             });
         }
-        let key = id.strip_prefix("reg:").ok_or_else(|| AppError::InvalidArgument("Unsupported application identifier".into()))?;
+        let key = id.strip_prefix("reg:").ok_or_else(|| {
+            AppError::InvalidArgument("Unsupported application identifier".into())
+        })?;
         validate_name(key)?;
-        if key.is_empty() { return Err(AppError::InvalidArgument("Empty registry key".into())); }
+        if key.is_empty() {
+            return Err(AppError::InvalidArgument("Empty registry key".into()));
+        }
         // Open the native "Apps & features" control panel; never run an
         // UninstallString pulled from the registry (it is arbitrary code).
-        let _ = Command::new("cmd.exe").args(["/C", "start", "", "appwiz.cpl"]).spawn();
+        let _ = Command::new("cmd.exe")
+            .args(["/C", "start", "", "appwiz.cpl"])
+            .spawn();
         Ok(ActionOutcome::elevated(format!("Opened native Apps & features for '{key}'. Complete the uninstallation in the system-provided dialog; SysPilot does not delete application data.")))
     }
 
@@ -468,15 +670,30 @@ impl OsAdapter for WindowsAdapter {
         let search = "try { $s=New-Object -ComObject Microsoft.Update.Session; $r=$s.CreateUpdateSearcher().Search('IsInstalled=0'); $r.Updates | Select-Object UpdateID,Title,MsrcSeverity,Description | ConvertTo-Json -Compress -Depth 2 } catch { '[]' }";
         if let Ok(v) = ps(search) {
             for u in common::as_array(v) {
-                let title = common::json_string(Some(&u), "Title").status_value().unwrap_or_default();
-                if title.is_empty() { continue; }
-                let severity = common::json_string(Some(&u), "MsrcSeverity").status_value()
-                    .unwrap_or_else(|| "unknown".into()).to_ascii_lowercase();
+                let title = common::json_string(Some(&u), "Title")
+                    .status_value()
+                    .unwrap_or_default();
+                if title.is_empty() {
+                    continue;
+                }
+                let severity = common::json_string(Some(&u), "MsrcSeverity")
+                    .status_value()
+                    .unwrap_or_else(|| "unknown".into())
+                    .to_ascii_lowercase();
                 status.updates.push(SystemUpdate {
-                    id: common::json_string(Some(&u), "UpdateID").status_value().unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
+                    id: common::json_string(Some(&u), "UpdateID")
+                        .status_value()
+                        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string()),
                     title,
                     description: common::json_string(Some(&u), "Description"),
-                    severity: if matches!(severity.as_str(), "critical" | "important" | "moderate" | "low") { severity } else { "unknown".into() },
+                    severity: if matches!(
+                        severity.as_str(),
+                        "critical" | "important" | "moderate" | "low"
+                    ) {
+                        severity
+                    } else {
+                        "unknown".into()
+                    },
                     installed_date: SupportState::unavailable("Update is not installed"),
                     status: "pending".into(),
                     restart_required: false,
@@ -490,13 +707,17 @@ impl OsAdapter for WindowsAdapter {
                               $c=((Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue) -ne $null); \
                               ($a -or $b -or $c) | ConvertTo-Json -Compress";
         if let Ok(v) = ps(pending_script) {
-            if let Some(b) = v.as_bool() { status.pending_restart = SupportState::available(b); }
+            if let Some(b) = v.as_bool() {
+                status.pending_restart = SupportState::available(b);
+            }
         }
         Ok(status)
     }
 
     fn open_native_update_settings(&self) -> Result<ActionOutcome> {
-        let _ = Command::new("cmd.exe").args(["/C", "start", "", "ms-settings:windowsupdate"]).spawn();
+        let _ = Command::new("cmd.exe")
+            .args(["/C", "start", "", "ms-settings:windowsupdate"])
+            .spawn();
         Ok(ActionOutcome::ok("Opened native Windows Update settings"))
     }
 
@@ -504,24 +725,51 @@ impl OsAdapter for WindowsAdapter {
         // Read-only, bounded Windows Event Log query. Only metadata and a
         // redacted, truncated message are returned.
         let levels = match level {
-            Some("error") => "2", Some("warning") => "3", Some("info") => "4",
-            Some("critical") => "1", _ => "1,2,3",
+            Some("error") => "2",
+            Some("warning") => "3",
+            Some("info") => "4",
+            Some("critical") => "1",
+            _ => "1,2,3",
         };
         let script = format!(
             "Get-WinEvent -FilterHashtable @{{LogName='Application'; Level=@({levels}); StartTime=(Get-Date).AddDays(-7)}} -MaxEvents {lim} -ErrorAction SilentlyContinue | Select-Object TimeCreated,ProviderName,Id,LevelDisplayName,Message | ConvertTo-Json -Compress -Depth 2",
             levels = levels.split(',').map(|x| x.to_string()).collect::<Vec<_>>().join(","),
             lim = limit.min(100),
         );
-        let v = match ps(&script) { Ok(v) => v, Err(_) => return Ok(Vec::new()) };
+        let v = match ps(&script) {
+            Ok(v) => v,
+            Err(_) => return Ok(Vec::new()),
+        };
         let mut out = Vec::new();
         for item in common::as_array(v) {
             let raw = item.get("Message").and_then(Value::as_str).unwrap_or("");
-            let level_name = item.get("LevelDisplayName").and_then(Value::as_str).unwrap_or("Info").to_ascii_lowercase();
+            let level_name = item
+                .get("LevelDisplayName")
+                .and_then(Value::as_str)
+                .unwrap_or("Info")
+                .to_ascii_lowercase();
             out.push(DiagnosticEvent {
-                id: format!("evt-{}", item.get("Id").and_then(Value::as_u64).unwrap_or(0)),
-                timestamp: item.get("TimeCreated").and_then(Value::as_str).unwrap_or("").to_string(),
-                source: item.get("ProviderName").and_then(Value::as_str).unwrap_or("Windows Event Log").to_string(),
-                level: match level_name.as_str() { "error" => "error", "warning" => "warning", "critical" => "critical", _ => "info" }.into(),
+                id: format!(
+                    "evt-{}",
+                    item.get("Id").and_then(Value::as_u64).unwrap_or(0)
+                ),
+                timestamp: item
+                    .get("TimeCreated")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                source: item
+                    .get("ProviderName")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Windows Event Log")
+                    .to_string(),
+                level: match level_name.as_str() {
+                    "error" => "error",
+                    "warning" => "warning",
+                    "critical" => "critical",
+                    _ => "info",
+                }
+                .into(),
                 message: crate::state::redact(raw).chars().take(400).collect(),
                 category: "application-event-log".into(),
             });
@@ -531,11 +779,14 @@ impl OsAdapter for WindowsAdapter {
 
     fn security_overview(&self) -> Result<SecurityOverview> {
         let mut overview = common::unknown_security_overview();
-        let mut set = |id: &str, status: SecurityStatus, detail: String, rec: SupportState<String>| {
-            if let Some(c) = overview.checks.iter_mut().find(|c| c.id == id) {
-                c.status = status; c.detail = detail; c.recommendation = rec;
-            }
-        };
+        let mut set =
+            |id: &str, status: SecurityStatus, detail: String, rec: SupportState<String>| {
+                if let Some(c) = overview.checks.iter_mut().find(|c| c.id == id) {
+                    c.status = status;
+                    c.detail = detail;
+                    c.recommendation = rec;
+                }
+            };
         if let Ok(v) = ps("Get-NetFirewallProfile | Select-Object Name,Enabled | ConvertTo-Json -Compress -Depth 2") {
             let all_on = common::as_array(v).iter().all(|p| p.get("Enabled").and_then(Value::as_bool).unwrap_or(false));
             let n = common::as_array(v).len();
@@ -568,15 +819,26 @@ trait StatusValue {
 }
 impl StatusValue for SupportState<String> {
     fn status_value(self) -> Option<String> {
-        match self { SupportState::Available { value } => Some(value), _ => None }
+        match self {
+            SupportState::Available { value } => Some(value),
+            _ => None,
+        }
     }
 }
 
-fn entry_name(entry: &StartupEntry) -> String { entry.name.clone() }
+fn entry_name(entry: &StartupEntry) -> String {
+    entry.name.clone()
+}
 fn entry_or_default(id: &str) -> StartupEntry {
     StartupEntry {
-        id: id.into(), name: id.rsplit(':').next().unwrap_or(id).into(), command: String::new(),
-        location: String::new(), source: String::new(), enabled: true, scope: "user".into(),
-        can_disable: true, details: SupportState::unavailable("Details unavailable"),
+        id: id.into(),
+        name: id.rsplit(':').next().unwrap_or(id).into(),
+        command: String::new(),
+        location: String::new(),
+        source: String::new(),
+        enabled: true,
+        scope: "user".into(),
+        can_disable: true,
+        details: SupportState::unavailable("Details unavailable"),
     }
 }

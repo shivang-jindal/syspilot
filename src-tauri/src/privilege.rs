@@ -51,7 +51,11 @@ impl Operation {
             "database.backup" => Self::BackupDatabase,
             "database.restore" => Self::RestoreDatabase,
             "privacy.change" => Self::PrivacyChange,
-            _ => return Err(AppError::InvalidArgument(format!("Operation '{s}' is not allow-listed"))),
+            _ => {
+                return Err(AppError::InvalidArgument(format!(
+                    "Operation '{s}' is not allow-listed"
+                )))
+            }
         })
     }
 
@@ -97,11 +101,14 @@ enum Validated {
 }
 
 fn require_object<'a>(args: &'a Value) -> Result<&'a serde_json::Map<String, Value>> {
-    args.as_object().ok_or_else(|| AppError::InvalidArgument("Arguments must be an object".into()))
+    args.as_object()
+        .ok_or_else(|| AppError::InvalidArgument("Arguments must be an object".into()))
 }
 
 fn get_string(args: &serde_json::Map<String, Value>, key: &str) -> Result<String> {
-    args.get(key).and_then(Value::as_str).map(str::to_string)
+    args.get(key)
+        .and_then(Value::as_str)
+        .map(str::to_string)
         .ok_or_else(|| AppError::InvalidArgument(format!("Missing string argument '{key}'")))
 }
 
@@ -109,9 +116,12 @@ fn validate(operation: Operation, args: &Value) -> Result<Validated> {
     let obj = require_object(args)?;
     Ok(match operation {
         Operation::TerminateProcess => {
-            let pid = args.get("pid").and_then(Value::as_u64)
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
                 .filter(|p| *p > 0 && *p <= u32::MAX as u64)
-                .ok_or_else(|| AppError::InvalidArgument("pid must be a positive integer".into()))? as u32;
+                .ok_or_else(|| AppError::InvalidArgument("pid must be a positive integer".into()))?
+                as u32;
             let force = args.get("force").and_then(Value::as_bool).unwrap_or(false);
             Validated::Pid(pid, force)
         }
@@ -119,25 +129,38 @@ fn validate(operation: Operation, args: &Value) -> Result<Validated> {
             let name = get_string(obj, "name")?;
             let action = get_string(obj, "action")?;
             if !matches!(action.as_str(), "start" | "stop" | "restart") {
-                return Err(AppError::InvalidArgument("action must be start, stop or restart".into()));
+                return Err(AppError::InvalidArgument(
+                    "action must be start, stop or restart".into(),
+                ));
             }
             Validated::Service(name, action)
         }
-        Operation::SetStartup => Validated::Startup(get_string(obj, "id")?, args.get("enabled").and_then(Value::as_bool).unwrap_or(false)),
+        Operation::SetStartup => Validated::Startup(
+            get_string(obj, "id")?,
+            args.get("enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        ),
         Operation::UninstallApplication => Validated::Application(get_string(obj, "id")?),
         Operation::RunTask => Validated::Task(get_string(obj, "id")?),
         Operation::ModifySettings => {
-            if obj.is_empty() { return Err(AppError::InvalidArgument("No settings supplied".into())); }
+            if obj.is_empty() {
+                return Err(AppError::InvalidArgument("No settings supplied".into()));
+            }
             Validated::Settings
         }
         Operation::BackupDatabase | Operation::RestoreDatabase => {
             let path = get_string(obj, "path")?;
-            if path.is_empty() || path.len() > 1024 { return Err(AppError::InvalidArgument("Invalid path".into())); }
+            if path.is_empty() || path.len() > 1024 {
+                return Err(AppError::InvalidArgument("Invalid path".into()));
+            }
             Validated::Database(path)
         }
         Operation::PrivacyChange => {
             let id = get_string(obj, "id")?;
-            let enabled = args.get("enabled").and_then(Value::as_bool)
+            let enabled = args
+                .get("enabled")
+                .and_then(Value::as_bool)
                 .ok_or_else(|| AppError::InvalidArgument("Missing boolean 'enabled'".into()))?;
             Validated::Privacy(id, enabled)
         }
@@ -145,27 +168,49 @@ fn validate(operation: Operation, args: &Value) -> Result<Validated> {
 }
 
 fn capability_level(adapter: &dyn OsAdapter, operation: Operation) -> CapabilityLevel {
-    adapter.capabilities().capabilities.into_iter()
+    adapter
+        .capabilities()
+        .capabilities
+        .into_iter()
         .find(|c| c.id == operation.capability_id())
         .map(|c| c.level)
         .unwrap_or(CapabilityLevel::NotDetected)
 }
 
 /// Execute an allow-listed, validated operation through the platform adapter.
-pub fn execute(conn: &Connection, adapter: &dyn OsAdapter, operation_name: &str, args: &Value) -> Result<ActionOutcome> {
+pub fn execute(
+    conn: &Connection,
+    adapter: &dyn OsAdapter,
+    operation_name: &str,
+    args: &Value,
+) -> Result<ActionOutcome> {
     let operation = Operation::parse(operation_name)?;
     let validated = validate(operation, args)?;
 
     let level = capability_level(adapter, operation);
-    if matches!(level, CapabilityLevel::Unsupported | CapabilityLevel::NotDetected) {
-        return Err(AppError::Unsupported(format!("{} is unsupported on this platform", operation.description())));
+    if matches!(
+        level,
+        CapabilityLevel::Unsupported | CapabilityLevel::NotDetected
+    ) {
+        return Err(AppError::Unsupported(format!(
+            "{} is unsupported on this platform",
+            operation.description()
+        )));
     }
 
     let outcome = match (operation, validated) {
-        (Operation::TerminateProcess, Validated::Pid(pid, force)) => adapter.terminate_process(pid, force),
-        (Operation::ControlService, Validated::Service(name, action)) => adapter.control_service(&name, &action),
-        (Operation::SetStartup, Validated::Startup(id, enabled)) => adapter.set_startup_enabled(&id, enabled),
-        (Operation::UninstallApplication, Validated::Application(id)) => adapter.uninstall_application(&id),
+        (Operation::TerminateProcess, Validated::Pid(pid, force)) => {
+            adapter.terminate_process(pid, force)
+        }
+        (Operation::ControlService, Validated::Service(name, action)) => {
+            adapter.control_service(&name, &action)
+        }
+        (Operation::SetStartup, Validated::Startup(id, enabled)) => {
+            adapter.set_startup_enabled(&id, enabled)
+        }
+        (Operation::UninstallApplication, Validated::Application(id)) => {
+            adapter.uninstall_application(&id)
+        }
         // Task execution uses only predefined, validated operations from the DB.
         (Operation::RunTask, Validated::Task(id)) => run_predefined_task(conn, &id),
         (Operation::ModifySettings, Validated::Settings) => Ok(ActionOutcome::ok("Settings saved")),
@@ -174,15 +219,27 @@ pub fn execute(conn: &Connection, adapter: &dyn OsAdapter, operation_name: &str,
             Ok(ActionOutcome::ok(format!("Database backed up to {path}")))
         }
         (Operation::RestoreDatabase, Validated::Database(path)) => {
-            let destination = args.get("destination").and_then(Value::as_str).map(str::to_string)
+            let destination = args
+                .get("destination")
+                .and_then(Value::as_str)
+                .map(str::to_string)
                 .unwrap_or_else(|| db::default_path().to_string_lossy().to_string());
-            db::restore(std::path::Path::new(&path), std::path::Path::new(&destination))?;
-            Ok(ActionOutcome::elevated(format!("Database restored from {path}; restart recommended")))
+            db::restore(
+                std::path::Path::new(&path),
+                std::path::Path::new(&destination),
+            )?;
+            Ok(ActionOutcome::elevated(format!(
+                "Database restored from {path}; restart recommended"
+            )))
         }
         (Operation::PrivacyChange, Validated::Privacy(id, enabled)) => {
             crate::privacy_controls::set(&id, enabled)
         }
-        _ => return Err(AppError::InvalidArgument("Operation/argument mismatch".into())),
+        _ => {
+            return Err(AppError::InvalidArgument(
+                "Operation/argument mismatch".into(),
+            ))
+        }
     };
 
     let entry = AuditEntry {
@@ -190,7 +247,13 @@ pub fn execute(conn: &Connection, adapter: &dyn OsAdapter, operation_name: &str,
         timestamp: chrono::Utc::now().to_rfc3339(),
         operation: operation_name.to_string(),
         arguments: truncate(&serde_json::to_string(args)?, 2000),
-        result: truncate(match &outcome { Ok(o) => &o.message, Err(e) => &e.to_string() }, 2000),
+        result: truncate(
+            match &outcome {
+                Ok(o) => &o.message,
+                Err(e) => &e.to_string(),
+            },
+            2000,
+        ),
         elevation_used: matches!(&outcome, Ok(o) if o.requires_elevation),
         success: outcome.is_ok(),
     };
@@ -202,22 +265,32 @@ pub fn execute(conn: &Connection, adapter: &dyn OsAdapter, operation_name: &str,
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max { s.to_string() }
-    else { s.chars().take(max).collect::<String>() + "…" }
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        s.chars().take(max).collect::<String>() + "…"
+    }
 }
 
 /// Only predefined task operations are allowed — never arbitrary commands.
 fn run_predefined_task(conn: &Connection, id: &str) -> Result<ActionOutcome> {
-    let allowed: Option<String> = conn.query_row(
-        "SELECT operation FROM scheduled_tasks WHERE id = ?1",
-        rusqlite::params![id], |r| r.get(0),
-    ).ok();
+    let allowed: Option<String> = conn
+        .query_row(
+            "SELECT operation FROM scheduled_tasks WHERE id = ?1",
+            rusqlite::params![id],
+            |r| r.get(0),
+        )
+        .ok();
     let operation = allowed.ok_or_else(|| AppError::InvalidArgument("Unknown task".into()))?;
     let result = match operation.as_str() {
         "generate_report" | "startup_snapshot" | "update_status_check" | "temp_file_report" => {
             format!("Predefined task '{operation}' completed (read-only report/snapshot)")
         }
-        _ => return Err(AppError::Unsupported("Task operation is not allow-listed".into())),
+        _ => {
+            return Err(AppError::Unsupported(
+                "Task operation is not allow-listed".into(),
+            ))
+        }
     };
     conn.execute(
         "INSERT INTO task_execution_history (task_id, started_at, finished_at, result, success) VALUES (?1,?2,?3,?4,1)",
@@ -241,12 +314,24 @@ mod tests {
     fn validates_pid_before_dispatch() {
         assert!(validate(Operation::TerminateProcess, &json!({ "pid": 0 })).is_err());
         assert!(validate(Operation::TerminateProcess, &json!({ "pid": "12" })).is_err());
-        assert!(validate(Operation::TerminateProcess, &json!({ "pid": 4242, "force": false })).is_ok());
+        assert!(validate(
+            Operation::TerminateProcess,
+            &json!({ "pid": 4242, "force": false })
+        )
+        .is_ok());
     }
 
     #[test]
     fn validates_service_action() {
-        assert!(validate(Operation::ControlService, &json!({ "name": "x", "action": "rm -rf" })).is_err());
-        assert!(validate(Operation::ControlService, &json!({ "name": "x", "action": "restart" })).is_ok());
+        assert!(validate(
+            Operation::ControlService,
+            &json!({ "name": "x", "action": "rm -rf" })
+        )
+        .is_err());
+        assert!(validate(
+            Operation::ControlService,
+            &json!({ "name": "x", "action": "restart" })
+        )
+        .is_ok());
     }
 }

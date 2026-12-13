@@ -44,7 +44,9 @@ impl AppSettings {
     pub fn load(conn: &Connection) -> Self {
         let mut s = Self::default();
         if let Ok(Some(v)) = db::get_setting(conn, "settings") {
-            if let Ok(parsed) = serde_json::from_str::<AppSettings>(&v) { s = parsed; }
+            if let Ok(parsed) = serde_json::from_str::<AppSettings>(&v) {
+                s = parsed;
+            }
         }
         s
     }
@@ -66,11 +68,15 @@ impl AppState {
         let path = db::default_path();
         let conn = db::open(&path)?;
         let settings = AppSettings::load(&conn);
-        let event_log = dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))
-            .join("syspilot").join("events.jsonl");
+        let event_log = dirs::data_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("syspilot")
+            .join("events.jsonl");
         Ok(Self {
-            db: Mutex::new(conn), settings: Mutex::new(settings),
-            history: Mutex::new(VecDeque::with_capacity(500)), event_log: Mutex::new(event_log),
+            db: Mutex::new(conn),
+            settings: Mutex::new(settings),
+            history: Mutex::new(VecDeque::with_capacity(500)),
+            event_log: Mutex::new(event_log),
         })
     }
 }
@@ -84,8 +90,14 @@ pub fn log_event(state: &AppState, level: &str, source: &str, category: &str, me
     });
     if let Ok(path) = state.event_log.lock() {
         use std::io::Write;
-        if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path.as_path()) {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path.as_path())
+        {
             let _ = writeln!(f, "{}", entry);
         }
     }
@@ -95,7 +107,8 @@ pub fn log_event(state: &AppState, level: &str, source: &str, category: &str, me
 pub fn redact(input: &str) -> String {
     let email = regex::Regex::new(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}").unwrap();
     let token = regex::Regex::new(r"(?i)(token|password|secret|api[_-]?key)\s*[:=]\s*\S+").unwrap();
-    let path = regex::Regex::new(r"(?i)([A-Za-z]:\\Users\\[^\\\s]+|/Users/[^/\s]+|/home/[^/\s]+)").unwrap();
+    let path = regex::Regex::new(r"(?i)([A-Za-z]:\\Users\\[^\\\s]+|/Users/[^/\s]+|/home/[^/\s]+)")
+        .unwrap();
     let s = email.replace_all(input, "[email]");
     let s = token.replace_all(&s, "[redacted]");
     let s = path.replace_all(&s, "[user-path]");
