@@ -82,10 +82,11 @@ jobs:
       - name: Create draft release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: SysPilot ${{ github.ref_name }}
+          tag_name: preview-${{ github.run_id }}
+          name: SysPilot preview ${{ github.run_id }}
           draft: true
           generate_release_notes: false
+          overwrite_files: false
           files: |
             artifacts/**/*
             SHA256SUMS.txt
