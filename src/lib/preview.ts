@@ -2,7 +2,12 @@
  * DEV-ONLY preview fixtures. Used exclusively when the app is opened in a
  * plain browser via `npm run dev` (no Tauri IPC bridge). The shipped desktop
  * build always calls the real Rust command layer.
+ *
+ * Live, machine-specific specs come from `liveSpecs.ts`; everything else is
+ * clearly-labelled preview data, never passed off as a native reading.
  */
+import { liveMetricsAt, liveSystemInfo } from './liveSpecs';
+
 const avail = <T,>(value: T) => ({ status: 'available', value });
 const unsup = (reason: string) => ({ status: 'unsupported', reason });
 const unavail = (reason: string) => ({ status: 'unavailable', reason });
@@ -12,22 +17,7 @@ const enableState = (on: boolean) => on
 
 const iso = (minsAgo: number) => new Date(Date.now() - minsAgo * 60_000).toISOString();
 
-const systemInfo = {
-  hostname: 'NOVA-WORKSTATION',
-  osName: 'Windows 11 Pro',
-  osVersion: '24H2',
-  osBuild: '26100.3194',
-  kernelVersion: '10.0.26100',
-  architecture: 'x86_64',
-  platform: 'windows',
-  cpuBrand: 'AMD Ryzen 9 7950X 16-Core Processor',
-  cpuCoresPhysical: 16,
-  cpuCoresLogical: 32,
-  cpuFrequencyMhz: avail(4500),
-  totalMemoryBytes: 64 * 1024 ** 3,
-  bootTime: iso(60 * 9),
-  uptimeSeconds: 9 * 3600 + 642,
-};
+const systemInfo = liveSystemInfo;
 
 const capabilities = [
   'system.info', 'metrics.live', 'processes.list', 'processes.terminate', 'storage.volumes',
@@ -354,22 +344,7 @@ const defaultSettings = {
 let settings = { ...defaultSettings };
 
 function metricAt(i: number) {
-  const t = Date.now() - (60 - i) * 2000;
-  const wave = Math.sin(i / 4.5);
-  return {
-    timestamp: new Date(t).toISOString(),
-    cpuUsagePercent: Math.round((24 + wave * 12 + Math.sin(i / 1.7) * 5) * 10) / 10,
-    perCoreUsagePercent: Array.from({ length: 8 }, (_, c) => Math.max(0, Math.round((18 + Math.sin((i + c) / 4) * 14) * 10) / 10)),
-    memoryUsedBytes: Math.round((28 + wave * 2) * 1024 ** 3),
-    memoryAvailableBytes: Math.round((36 - wave * 2) * 1024 ** 3),
-    totalMemoryBytes: 64 * 1024 ** 3,
-    swapUsedBytes: avail(1.2 * 1024 ** 3),
-    diskReadBytesPerSec: avail(Math.max(0, Math.round((6 + Math.sin(i / 3) * 5) * 1024 ** 2))),
-    diskWriteBytesPerSec: avail(Math.max(0, Math.round((3 + Math.cos(i / 4) * 3) * 1024 ** 2))),
-    networkReceiveBytesPerSec: Math.round(Math.max(0, (180 + Math.sin(i / 5) * 150) * 1024)),
-    networkTransmitBytesPerSec: Math.round(Math.max(0, (28 + Math.cos(i / 6) * 22) * 1024)),
-    uptimeSeconds: systemInfo.uptimeSeconds + i * 2,
-  };
+  return liveMetricsAt(i);
 }
 
 const metricHistory = Array.from({ length: 60 }, (_, i) => metricAt(i));
