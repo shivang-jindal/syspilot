@@ -77,8 +77,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Generate checksums
-        run: find artifacts -type f -print0 | xargs -0 sha256sum > SHA256SUMS.txt
+      - name: Package per-platform archives and checksums
+        run: |
+          cd artifacts
+          for d in */; do
+            n="${d%/}"
+            tar -czf "../${n}.tar.gz" -C "$d" .
+          done
+          cd ..
+          sha256sum *.tar.gz > SHA256SUMS.txt
       - name: Create draft release
         uses: softprops/action-gh-release@v2
         with:
@@ -86,7 +93,6 @@ jobs:
           name: SysPilot preview ${{ github.run_id }}
           draft: true
           generate_release_notes: false
-          overwrite_files: false
           files: |
-            artifacts/**/*
+            *.tar.gz
             SHA256SUMS.txt
