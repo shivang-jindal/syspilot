@@ -9,12 +9,44 @@
  */
 import type { Platform, SupportState, SystemInformation, SystemMetrics } from './types';
 
+type ElectronSystemInfo = {
+  hostname: string;
+  platform: string;
+  release: string;
+  arch: string;
+  cpuModel: string;
+  logicalCores: number;
+  totalMemoryBytes: number;
+  freeMemoryBytes: number;
+  uptimeSeconds: number;
+};
+
+declare global {
+  interface Window {
+    syspilotNative?: { getSystemInfo: () => ElectronSystemInfo };
+  }
+}
+
+const electronInfo = typeof window !== 'undefined' ? window.syspilotNative?.getSystemInfo() : undefined;
+
 const nav = typeof navigator === 'undefined' ? null : navigator;
 const browserPerf = typeof performance === 'undefined' ? null : (performance as Performance & {
   memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number };
 });
 
 function platformFromUA(): { osName: string; osVersion: string; platform: Platform; cpuBrand: string; architecture: string } {
+  if (electronInfo) {
+    const p = electronInfo.platform;
+    const platform: Platform = p === 'win32' ? 'windows' : p === 'darwin' ? 'macos' : 'linux';
+    const osName = platform === 'windows' ? 'Windows' : platform === 'macos' ? 'macOS' : 'Linux';
+    return {
+      osName,
+      osVersion: electronInfo.release,
+      platform,
+      cpuBrand: electronInfo.cpuModel,
+      architecture: electronInfo.arch,
+    };
+  }
   const ua = nav?.userAgent ?? '';
   let osName = 'Unknown OS';
   let osVersion = 'not exposed';
@@ -44,14 +76,18 @@ function platformFromUA(): { osName: string; osVersion: string; platform: Platfo
 }
 
 const base = platformFromUA();
-const cores = Math.max(1, nav?.hardwareConcurrency || 1);
-const deviceMemoryGb = (nav as Navigator & { deviceMemory?: number } | null)?.deviceMemory;
+const cores = Math.max(1, electronInfo?.logicalCores || nav?.hardwareConcurrency || 1);
+const deviceMemoryGb = electronInfo
+  ? electronInfo.totalMemoryBytes / 1024 ** 3
+  : (nav as Navigator & { deviceMemory?: number } | null)?.deviceMemory;
 const totalMemoryBytes = Math.round((deviceMemoryGb ?? 0) * 1024 ** 3);
 const memorySupported: SupportState<number> = deviceMemoryGb
   ? { status: 'available', value: totalMemoryBytes }
   : { status: 'unsupported', reason: 'Browser does not expose installed RAM' };
 
-const bootEstimate = new Date(Date.now() - (browserPerf?.now() ?? 0)).toISOString();
+const bootEstimate = new Date(
+  Date.now() - (electronInfo?.uptimeSeconds ?? (browserPerf?.now() ?? 0) / 1000) * 1000,
+).toISOString();
 
 export const liveSystemInfo: SystemInformation = {
   hostname: 'This browser (hostname hidden)',
@@ -67,7 +103,7 @@ export const liveSystemInfo: SystemInformation = {
   cpuFrequencyMhz: { status: 'unsupported', reason: 'Browser does not expose CPU frequency' },
   totalMemoryBytes,
   bootTime: bootEstimate,
-  uptimeSeconds: Math.round((browserPerf?.now() ?? 0) / 1000),
+  uptimeSeconds: Math.round(electronInfo?.uptimeSeconds ?? (browserPerf?.now() ?? 0) / 1000),
 };
 
 /** Simulated load, anchored to this machine's real core/memory figures. */
@@ -75,11 +111,14 @@ export function liveMetricsAt(i: number): SystemMetrics {
   const t = Date.now() - (60 - i) * 2000;
   const wave = Math.sin(i / 4.5);
   const cpu = Math.round((24 + wave * 12 + Math.sin(i / 1.7) * 5) * 10) / 10;
-  // Load shape is simulated; the total is this machine's real (approximate) RAM.
-  // A JS heap figure is deliberately not used as "system memory in use".
+  const live = typeof window !== 'undefined' ? window.syspilotNative?.getSystemInfo() : undefined;
+  // In Electron these come from the OS. In a plain browser the load shape is
+  // simulated against this machine's real (approximate) total RAM.
   const memoryBase = memorySupported.status === 'available' ? totalMemoryBytes : 16 * 1024 ** 3;
-  const used = Math.round(memoryBase * (0.28 + wave * 0.03));
-  const available = Math.max(0, memoryBase - used);
+  const used = live
+    ? Math.max(0, live.totalMemoryBytes - live.freeMemoryBytes)
+    : Math.round(memoryBase * (0.28 + wave * 0.03));
+  const available = live ? live.freeMemoryBytes : Math.max(0, memoryBase - used);
   return {
     timestamp: new Date(t).toISOString(),
     cpuUsagePercent: cpu,
@@ -98,7 +137,11 @@ export function liveMetricsAt(i: number): SystemMetrics {
 }
 
 export const previewLimitations = [
-  'Real: logical CPU cores, approximate installed RAM, OS family, page uptime.',
+  electronInfo
+    ? 'Electron preview: real hostname, CPU model, OS build, RAM and uptime from the OS.'
+    : 'Browser preview: real logical CPU cores, approximate installed RAM, OS family, page uptime.',
   'Simulated: CPU/network load percentages and charts.',
-  'Unavailable in browsers: hostname, CPU model/frequency, OS build, disk I/O, system-wide network counters.',
+  electronInfo
+    ? 'Not implemented in the preview wrapper: privileged commands, service/privacy writes, disk I/O counters.'
+    : 'Unavailable in browsers: hostname, CPU model/frequency, OS build, disk I/O, system-wide network counters.',
 ];
