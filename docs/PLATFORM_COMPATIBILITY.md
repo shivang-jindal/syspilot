@@ -15,9 +15,10 @@
 | Update status | ⚙️ | ⚠️ | ⚠️ |
 | Security read-only signals | ⚙️ | ⚙️ | ⚙️ |
 | Privacy controls (51 documented settings) | ⚙️ | ❌ Windows-only | ❌ Windows-only |
-| Native build produced | ❌ | ❌ | ❌ |
-| Real-device verification | ❌ | ❌ | ❌ |
-| Installer / upgrade / uninstall | ❌ | ❌ | ❌ |
+| Native build in CI | ✅ | ✅ | ✅ |
+| Native build on this PC | ❌ host policy | n/a | n/a |
+| Real-device GUI verification | ❌ | ❌ | ❌ |
+| Installer produced (unsigned) | ✅ MSI + EXE | ✅ DMG + PKG | ✅ DEB + RPM + AppImage |
 
 ## Platform gates (independent)
 
@@ -27,8 +28,10 @@
 
 **Linux gate:** build on Ubuntu/Debian and Fedora; verify systemd and non-systemd capability detection; verify apt/dnf/pacman adapters; produce DEB/RPM/AppImage; check desktop integration.
 
-All three gates are **currently closed**: builds are blocked by the host policy locally and by GitHub account verification remotely.
+**Build gates:** passed in CI on all three platforms (green release run `49243940799`, commit `c50df07e`). Local build on this PC is still blocked by Application Control; no bypass was attempted.
+
+**Device-verification gates:** still open. No interactive GUI/hardware test, UAC flow, signing/notarisation or upgrade/uninstall test has been performed.
 
 ## Statement
 
-No platform is advertised as complete. The matrix above describes source-level implementation only. Nothing here is a claim of verified native behaviour.
+Platforms are reported as **built and unit-tested in CI**, not as fully verified on a real machine. The ✅ marks above mean a real installer artifact exists, not that every native command was exercised on a device.

@@ -54,10 +54,10 @@ Optional server-side hardening (requires your Firebase configuration, not app co
 
 | Area | Status | Notes |
 |---|---|---|
-| Privilege broker allow-list & validation | Implemented; Rust tests written but **not executed** here | Toolchain blocked (see TEST_REPORTS) |
+| Privilege broker allow-list & validation | Implemented; Rust tests **executed in CI** | 12/12 pass on Windows/macOS/Linux (see TEST_REPORTS) |
 | Audit logging | Implemented | Every broker dispatch records success/failure and elevation flag |
 | Webview privilege separation | Implemented | Minimal Tauri capability set |
-| Sensitive-path exclusion in scanner | Implemented + test vectors written | Tests unexecuted |
+| Sensitive-path exclusion in scanner | Implemented + regression tests | Scanner tests pass in CI, including `..` path-escape |
 | Secret redaction in logs | Implemented | Regex-based; not a substitute for full DLP |
 | Dependency audit | **Not performed** | Requires `cargo audit` on a working toolchain |
 | Binary signing / notarization | **Not performed** | No certificates or credentials available |

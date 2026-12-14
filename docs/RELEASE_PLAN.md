@@ -1,45 +1,44 @@
-# Cross-Platform Release Plan — SysPilot 0.1.0
+# Cross-Platform Release Status — SysPilot 0.1.0
 
-**Date:** 5 Dec 2026 · **Status:** planned, not executed. No installer or checksum exists yet.
+**Updated:** 14 Dec 2026 · **Status:** CI green, installers built and published as a **draft** release. Not signed/notarized and not device-verified interactively.
 
 ## 1. Independent platform gates
 
-Each gate must pass on its own. One passing does not unlock another.
-
-| Gate | Pass condition |
+| Gate | Status |
 |---|---|
-| Windows | Native MSVC build; service/startup/registry/event-log/winget commands verified; UAC path verified; MSI + NSIS produced; upgrade and uninstall tested. |
-| macOS | Native build for x86_64 and aarch64; launchd/system_profiler/scutil verified; permissions confirmed; DMG + PKG produced; signing/notarisation only with credentials. |
-| Linux | Builds on Debian/Ubuntu and Fedora; systemd and non-systemd detection verified; apt/dnf/pacman adapters verified; DEB/RPM/AppImage produced; desktop integration checked. |
+| Windows | Build ✅ (MSI + NSIS EXE produced in CI). Interactive UAC/service/registry verification ⚠️ not yet performed on a real device. |
+| macOS | Builds ✅ for x86_64 and aarch64. Signing/notarisation ❌ no credentials. |
+| Linux | Build ✅ (DEB/RPM/AppImage produced). Multiple distros and desktop integration ⚠️ not device-tested. |
 
-No platform is reported as supported on the strength of an adapter interface alone. See `PLATFORM_COMPATIBILITY.md`.
+No platform is called "complete" merely because an adapter exists; see `PLATFORM_COMPATIBILITY.md`.
 
-## 2. Free build pipeline (GitHub Actions)
+## 2. Build pipeline that actually ran
 
-Workflow: `.github/workflows/release.yml` — triggered by a `v*` tag or manual dispatch.
+Workflow: `.github/workflows/release-build.yml` (triggered by `v*` tags or manual dispatch).
 
-1. Verify the linked account email at `github.com/settings/emails`. Until then every run fails at `startup_failure` with zero jobs; the source is present but no job starts. **This is the current blocker.**
-2. Push the source and tag `v0.1.0` (already created).
-3. Actions build on `windows-latest`, `macos-latest` (two targets) and `ubuntu-latest` with `npm ci` and `npm run tauri build`.
-4. Artifacts upload; the `publish` job generates `SHA256SUMS.txt` and opens a **draft** Release with all assets.
-5. Before publishing: open each artifact on a real machine per gate above, verify checksums, then flip draft → published.
+- Green run: **49243940799** at commit `c50df07e`.
+- Green CI run: **49243922983** (frontend + Windows/macOS/Linux backends: fmt, 12/12 Rust tests, Clippy).
+- Artifacts: `windows.tar.gz`, `macos-x86_64-apple-darwin.tar.gz`, `macos-aarch64-apple-darwin.tar.gz`, `linux.tar.gz`, `SHA256SUMS.txt`.
+- A **draft** GitHub release `preview-49243940799` contains those five assets. It is not published.
+- Windows installer also downloaded locally under `artifacts/windows/` (`SysPilot_0.1.0_x64-setup.exe`, `SysPilot_0.1.0_x64_en-US.msi`).
 
-Free-runner limits: no signing identity, no notarisation credentials, no guaranteed macOS cross-compile. Unsigned artifacts will trigger OS warnings; that must be stated in release notes, not hidden.
+Archive format is used because per-platform bundles contain duplicate filenames (`syspilot`, `copyright`, etc.) that GitHub Releases rejects as duplicate assets.
 
 ## 3. Acceptance criteria mapping
 
-- "All claimed native commands execute successfully" → Phase 2 table per platform, filled only from real runs. Currently 0/59 executed.
-- "Reproducible builds" → same tag, repeated Actions run, matching checksums.
-- "Every privileged operation audited" → privilege broker writes `audit_log`; verified by a targeted audit query on each platform.
-- "Changes have recovery procedures" → migration 3 `service_rollback` plus startup/privacy backups and named snapshots.
-- "No unsupported platform advertised as complete" → compatibility matrix labels all platforms as implemented-only until gates pass.
+- "All claimed native commands execute successfully" → **not claimed yet**; 12/12 Rust unit tests pass in CI, but individual native operations have not been device-verified.
+- "Reproducible builds" → same commit produced repeatable green builds; checksums in `SHA256SUMS.txt`.
+- "Every privileged operation audited" → broker writes `audit_log`; still requires an on-device audit query.
+- "Changes have recovery procedures" → migration 3 `service_rollback` plus startup/privacy backups and snapshots.
+- "No unsupported platform advertised as complete" → matrix labels build success separately from device verification.
 
-## 4. Current blockers (external, not bypassed)
+## 4. Remaining limits (not bypassed)
 
-- Host Application Control (`os error 4551`) blocks local native compilation; no bypass attempted.
-- GitHub account email unverified blocks Actions.
-- No macOS/Linux host for direct verification.
+- Host Application Control (`os error 4551`) still prevents compiling on this PC; CI runners do compile.
+- Unsigned EXE/MSI and unnotarized macOS builds will trigger OS warnings.
+- No interactive GUI test of the installed app.
+- Two older draft releases from failed attempts remain on GitHub; they are harmless but should be deleted before publishing a final release.
 
 ## 5. Next action
 
-Verify GitHub email → re-run the workflow → record real results in the matrix and release notes. Until then: **no build, no installer, no checksums, no supported-platform claim.**
+Run the downloaded installer on a real machine, exercise privileged/native modules, verify the audit log, then sign/notarize and publish the final release.

@@ -57,25 +57,22 @@ advisory threshold.
 
 npm run lint was attempted on 5 December but could not start: eslint is not installed or declared in this checkout. Lint status is **unverified**; TypeScript checking and the production build passed independently.
 
-## Written but NOT executed (honest disclosure)
+## Rust verification in GitHub Actions (executed)
 
-The following Rust tests exist in source but **could not be run on this machine**:
+Local `cargo` remains blocked by this machine's Application Control policy (os error 4551); no bypass was attempted. The identical source was compiled and tested on free GitHub runners:
 
-- `src-tauri/src/db/mod.rs` — schema creation, migration idempotence, settings round-trip, backup validity (4 tests).
-- `src-tauri/src/privilege.rs` — allow-list rejection, PID validation, service-action validation (3 tests).
-- `src-tauri/src/scanner.rs` — sensitive-path rejection, large-file detection, duplicate detection, cancellation, `..` path-escape rejection (5 tests).
+- `cargo fmt --all -- --check` — passed on Windows, macOS and Ubuntu.
+- `cargo test --all-targets` — **12 passed, 0 failed** on each of the three runners.
+- `cargo clippy --all-targets -- -D warnings` — passed on all three.
+- Final green CI run: **49243922983** at commit `c50df07e` (frontend + all three backends).
 
-Total Rust tests written: **12**. Executed: **0**.
+Executed tests: DB 4, privilege 3, scanner 5 (including the `..` path-escape regression).
 
-### Why Rust verification was impossible
+### Why it is not executed on this particular PC
 
-1. Rust stable (MSVC) was installed via rustup to the E drive and `rustc` runs.
-2. Visual Studio 2022 Build Tools (VCTools + Windows 11 SDK 26100) were installed with administrator approval. `link.exe`, `cl.exe` and `kernel32.lib` are now present.
-3. `cargo check` then reached the point of compiling and linking build scripts, but the host's **Application Control policy (os error 4551) blocks execution of every unsigned executable**, including build-script binaries freshly produced by rustc.
-4. This was verified by copying a generated `build_script_build.exe` to a different location (the user temp folder) — it was blocked there too. Relocation does not help.
-5. Bypassing this would require weakening the machine's application-control security policy, which SysPilot's rules explicitly forbid. No further software installation can resolve it.
-
-Result: `cargo check` / `cargo test` cannot progress past build-script compilation. No Rust result is reported as passed.
+1. Rust stable (MSVC) and the VS 2022 Build Tools are installed, but Application Control blocks execution of freshly compiled build-script executables (os error 4551).
+2. Relocating the blocked binary does not help. Weakening the policy is forbidden by SysPilot's own rules; no bypass was attempted.
+3. CI uses clean runners where the same toolchain is permitted, so the Rust results above are real compiler/test results, not static claims.
 
 ### Workaround applied for the frontend
 
@@ -83,10 +80,9 @@ Rollup's native Win32 binary was also blocked, so `package.json` pins an overrid
 
 ## Not performed
 
-- Real-device integration tests on macOS or Linux.
-- Cross-platform CI builds (workflows are defined but have not run).
+- Interactive real-device testing of the installed desktop app (CI runners built and tested the binaries, but no human exercised the GUI).
 - `cargo audit`, memory-leak profiling, E2E tests, fuzzing.
-- Any signed or notarized artifact.
+- Any signed or notarized artifact — the Windows EXE/MSI are unsigned and will trigger OS warnings.
 
 ## How to reproduce the full suite on a capable machine
 

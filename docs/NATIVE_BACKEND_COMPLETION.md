@@ -1,6 +1,6 @@
 # Native Backend Completion Report — SysPilot 0.1.0
 
-**Date:** 5 Dec 2026 · **Method:** static source inspection only. No build, compile, or native execution was possible on the development host.
+**Date:** 5 Dec 2026, updated 14 Dec 2026 · **Method:** static inspection on the development host plus real compilation, tests and Clippy on GitHub Actions runners (see `TEST_REPORTS.md`).
 
 ## 1. Scope inspected
 
@@ -10,8 +10,8 @@
 
 | Category | Finding |
 |---|---|
-| Uncompiled code | **All of it.** `cargo check` cannot run: Application Control (os error 4551) blocks execution of signed-out/internally compiled build scripts. This is a host policy, not a source defect. |
-| Unexecuted tests | 12 Rust unit tests written (DB: 4, privilege: 3, scanner: 5, including a `..` path-escape regression test). **0 executed.** |
+| Uncompiled code | Cannot be compiled **on this PC**: Application Control (os error 4551) blocks execution of freshly compiled build scripts. The same source **was compiled on Windows/macOS/Linux runners** in GitHub Actions, all green. |
+| Unexecuted tests | 12 Rust unit tests (DB: 4, privilege: 3, scanner: 5, including the `..` path-escape regression). **12 executed and passed on each of three CI platforms**; 0 executed locally. |
 | Missing dependencies | None identified from static `use` analysis. Unused `tokio`/`libc` declarations removed. |
 | IPC serialization | All DTO structs carry `#[serde(rename_all = "camelCase")]`; `SupportState<T>` uses internally tagged `{status,value|reason}`. Enums align with TypeScript (`readOnly`, `notDetected`). 59 commands registered, no duplicates, 59 frontend command names and 57 preview fixtures. No mismatch found statically. |
 | Permission handling | Central broker: allow-list → typed validation → capability lookup → native authorization → `ActionOutcome` → audit log. Critical processes/services protected. HKLM privacy settings are read-only. `State::clone()` risk removed; scope of `Mutex` guards is limited. |
@@ -22,7 +22,7 @@
 
 ## 3. Native capability verification (Phase 2)
 
-**Static verification only. 0 of 59 commands have been executed against a real OS.** A command registration is not proof of operation. For each command the source shows validation, a typed result and an audit hook where stateful, but runtime confirmation requires an approved environment.
+**The Rust library compiles and its unit tests pass on three CI platforms.** This is not the same as verifying each of the 59 commands against a real OS: registration is still not proof of a specific native operation, and no interactive device test was performed.
 
 Preview fixtures in the browser are explicitly dev-only and never substitute for native verification.
 
@@ -40,19 +40,20 @@ because native compilation is blocked as described above.
 ## 4. Safe device management improvements (Phase 3)
 
 - Every destructive operation previews paths/sizes before confirmation: junk cleanup, duplicate cleanup, uninstall, process termination.
-- Recycle-bin cleanup paths are canonicalised before the containment check, so `..` components cannot smuggle a file outside the temp/log folders or the last scanned root. A regression test is written for this (not executed on this host).
+- Recycle-bin cleanup paths are canonicalised before the containment check, so `..` components cannot smuggle a file outside the temp/log folders or the last scanned root. The regression test for this passes in CI on all three platforms.
 - Rollback information is now stored for: startup entries (`startup_backups.json`), privacy settings (`privacy_backups.json`), named application snapshots, and — newly added — **service changes** (`service_rollback` table, migration 3, captured before every `service.control` action and exposed via `get_service_rollback`).
 - Process termination is irreversible by nature and is confirmed explicitly; protected processes cannot be terminated.
 - Cancellation is exposed for storage scans; no cancellation for already-submitted OS commands.
 
-## 5. Blockers to completion
+## 5. Remaining limits
 
-1. Host Application Control blocks native compilation; no bypass attempted.
-2. GitHub Actions cannot start on the linked account (email verification required), so the clean-runner build path is also paused.
-3. No macOS or Linux host available for adapter verification.
+1. Host Application Control still blocks native compilation on this PC; no bypass attempted.
+2. CI on Windows/macOS/Linux now compiles, tests and builds successfully — this blocker is resolved.
+3. No interactive real-device verification of each native command has been done.
+4. Windows EXE/MSI are unsigned; macOS artifacts are not notarized.
 
-## 6. Required next action
+## 6. Next action
 
-Verify the account email at `github.com/settings/emails`, then trigger `.github/workflows/release.yml`. Only after those runs succeed may any platform be called supported.
+Run the downloaded installer on a real machine and exercise the native modules; sign/notarize for distribution. CI evidence: green release run `49243940799`, green CI run `49243922983`.
 
-**Status label: Implemented but not compiled or tested (Rust).**
+**Status label: Compiled, formatted, linted and unit-tested green in CI on Windows/macOS/Linux; not compiled on this host because of Application Control; individual native commands not device-verified.**

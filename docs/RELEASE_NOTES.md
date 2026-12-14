@@ -12,8 +12,8 @@
 - SQLite persistence: 17 tables, versioned migrations, WAL, integrity checks, `VACUUM INTO` backup, validated restore and JSON export.
 - Safe, cancelable storage scanner with sensitive-path exclusions and no deletion capability.
 - Redaction of secrets and personal paths in local event logs.
-- Vitest suite (14 executed tests) and Rust test source (11 tests, not executed here).
-- CI workflow definitions for Windows / macOS / Linux.
+- Vitest suite: 26/26 executed and passing; Rust: 12/12 unit tests executed and passing on Windows, macOS and Linux CI runners.
+- CI workflows run on Windows / macOS / Linux; `release-build.yml` produced unsigned installers and a draft release.
 
 ### Changed
 - Rollup pinned to the WASM build to work around host Application Control restrictions.
