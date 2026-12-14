@@ -15,7 +15,7 @@ export default defineConfig({
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
-    watch: { ignored: ['**/src-tauri/**'] },
+    watch: { ignored: ['**/src-tauri/**', '**/artifacts/**', '**/electron-app/dist/**', '**/electron-app/node_modules/**'] },
   },
   test: {
     environment: 'jsdom',
