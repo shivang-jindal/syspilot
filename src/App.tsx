@@ -32,6 +32,8 @@ import NotificationsPanel from '@/components/Notifications';
 import CommandPalette from '@/components/CommandPalette';
 import { initAuth } from '@/lib/firebase';
 import type { AuthUser } from '@/lib/firebase';
+import { isPreviewMode } from '@/lib/preview';
+import { previewLimitations } from '@/lib/liveSpecs';
 
 const VERSION = '0.1.0';
 
@@ -203,6 +205,12 @@ export default function App() {
           unread={notifications.filter((n) => !n.read).length}
         />
         <main className="workspace">
+          {isPreviewMode() && (
+            <div className="notice warning" style={{ marginBottom: 'var(--space-4)' }}>
+              <strong>Browser preview — not the native app.</strong>{' '}
+              {previewLimitations.map((line) => <div key={line}>{line}</div>)}
+            </div>
+          )}
           <Suspense fallback={<Loading label="Loading module..." />}>
             {view()}
           </Suspense>
