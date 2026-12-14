@@ -354,10 +354,13 @@ fn read_disk_totals() -> Option<(u64, u64)> {
 /// comparatively expensive. Linux uses cheap /proc reads with a delta.
 #[derive(Default)]
 struct DiskSampler {
+    // read_total/write_total are read only by the Linux /proc sampler.
+    #[allow(dead_code)]
     read_total: u64,
+    #[allow(dead_code)]
     write_total: u64,
     at: Option<SystemTime>,
-    // Used only by the Windows CIM sampler; allowed here for other targets.
+    // cached is read only by the Windows CIM sampler.
     #[allow(dead_code)]
     cached: Option<(u64, u64)>,
 }
