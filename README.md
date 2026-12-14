@@ -2,7 +2,7 @@
 
 A local-first, cross-platform operating system management suite. One desktop control center for inspecting, monitoring and managing Windows, macOS and Linux systems.
 
-> **Status: Phase 1–6 foundation implemented; verification incomplete.** See [Feature Matrix](docs/FEATURE_MATRIX.md) and [Test Reports](docs/TEST_REPORTS.md) for the honest, item-by-item state. Do not treat this as a released product.
+> **Status: Phase 1–6 implemented. CI is green on Windows/macOS/Linux (12/12 Rust tests, frontend tests, build, Clippy).** Installers are built as unsigned preview artifacts. See [Test Reports](docs/TEST_REPORTS.md) and [Release Status](docs/RELEASE_PLAN.md). **Run it:** [docs/RUN_LOCALLY.md](docs/RUN_LOCALLY.md).
 
 ## Design principles
 
