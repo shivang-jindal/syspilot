@@ -53,8 +53,9 @@ On this particular development PC, native compilation is blocked by Application 
 Release: `https://github.com/shivang-jindal/syspilot/releases/tag/preview-49243940799`
 
 The release is **public and free** — no account or payment is needed. It contains:
+- `SysPilot.Preview.Setup.0.1.0.exe` — **Electron preview installer** (real OS specs, read-only; no privileged commands)
 - `windows.tar.gz` — Tauri NSIS `SysPilot_0.1.0_x64-setup.exe` + MSI (full native backend)
-- `SysPilot-Preview-win-x64.zip` — **Electron preview** portable `SysPilot-Preview.exe` (real OS specs, read-only; no privileged commands)
+- `SysPilot-Preview-win-x64.zip` — portable Electron EXE
 - macOS/Linux archives and `SHA256SUMS.txt`
 
 **PowerShell — Electron preview EXE:**
