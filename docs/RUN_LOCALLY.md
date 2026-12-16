@@ -57,6 +57,22 @@ npm run tauri build
 
 On this particular development PC, native compilation is blocked by Application Control (`os error 4551`); no bypass was attempted. GitHub Actions builds the same source on clean Windows/macOS/Linux runners.
 
+## Install with npm / npx (free)
+
+Once the CLI package is published:
+
+```bash
+npx syspilot          # downloads the build for your OS from GitHub Releases and launches/unpacks it
+npx syspilot --url    # prints the release page and direct download links
+```
+
+The CLI lives in `cli/`. Publish it (requires npm login plus a 2FA one-time password) with:
+
+```bash
+cd cli
+npm publish
+```
+
 ## Download a Windows EXE (no payment required)
 
 Release: `https://github.com/shivang-jindal/syspilot/releases/tag/preview-49243940799`
