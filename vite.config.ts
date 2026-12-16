@@ -5,6 +5,9 @@ import path from 'node:path';
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  // Relative asset paths so the same build works over http (Tauri, dev server)
+  // and file:// (packaged Electron window).
+  base: './',
   plugins: [react()],
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },

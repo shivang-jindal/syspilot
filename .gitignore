@@ -1,6 +1,7 @@
 node_modules/
 electron-app/node_modules/
 electron-app/dist/
+electron-app/renderer/
 artifacts/
 dist/
 .vite/

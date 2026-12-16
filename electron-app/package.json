@@ -6,6 +6,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "renderer": "node scripts/copy-renderer.cjs",
+    "predist": "npm run renderer",
     "dist": "electron-builder --win --x64"
   },
   "devDependencies": {
@@ -15,7 +17,7 @@
   "build": {
     "appId": "com.syspilot.preview",
     "productName": "SysPilot Preview",
-    "files": ["main.cjs", "preload.cjs"],
+    "files": ["main.cjs", "preload.cjs", "renderer/**"],
     "win": { "target": ["nsis"], "signAndEditExecutable": false }
   }
 }

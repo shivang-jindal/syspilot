@@ -1,23 +1,9 @@
-const { contextBridge } = require('electron');
-const os = require('node:os');
+const { contextBridge, ipcRenderer } = require('electron');
 
 /**
- * Read-only OS facts for the preview app. No privileged operations, no writes,
- * no process control. The full native command set lives in the Tauri backend.
+ * Read-only OS facts for the preview app. The main process collects them;
+ * this bridge only forwards the request. No writes, no process control.
  */
 contextBridge.exposeInMainWorld('syspilotNative', {
-  getSystemInfo() {
-    const cpus = os.cpus();
-    return {
-      hostname: os.hostname(),
-      platform: os.platform(),
-      release: os.release(),
-      arch: os.arch(),
-      cpuModel: cpus[0]?.model || 'Unknown CPU',
-      logicalCores: cpus.length,
-      totalMemoryBytes: os.totalmem(),
-      freeMemoryBytes: os.freemem(),
-      uptimeSeconds: os.uptime(),
-    };
-  },
+  getSystemInfo: () => ipcRenderer.sendSync('syspilot:system-info'),
 });

@@ -13,7 +13,6 @@
     "test:contract": "npm run verify:ipc",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint . --ext .ts,.tsx",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -55,7 +55,7 @@ advisory threshold.
 
 ### Lint
 
-npm run lint was attempted on 5 December but could not start: eslint is not installed or declared in this checkout. Lint status is **unverified**; TypeScript checking and the production build passed independently.
+Lint: ESLint is not part of this project's toolchain (the dead `lint` script was removed). TypeScript strict checking (`tsc --noEmit`) runs as part of `npm run build`, and Rust Clippy runs with `-D warnings` in CI.
 
 ## Rust verification in GitHub Actions (executed)
 

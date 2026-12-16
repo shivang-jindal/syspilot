@@ -18,17 +18,26 @@ Open `http://127.0.0.1:1420/?previewAuth=1`.
 
 ## 2. Electron preview window (real OS specs, no privileged commands)
 
-This wrapper uses Node's `os` module through a preload bridge, so it shows your real hostname, CPU model, OS release/build, RAM and uptime. It does **not** include the full Tauri native command set.
+This wrapper reads real OS facts (hostname, CPU model, OS release/build, RAM, uptime) in the Electron main process and forwards them over a read-only preload bridge. It does **not** include the full Tauri native command set.
 
-Start the dev server from a first terminal as in section 1, then in a second terminal:
+Development mode (loads the dev server from section 1, so keep it running):
 
 ```bash
 cd syspilot
-npm --prefix electron-app install
+npm ci --prefix electron-app
 npm --prefix electron-app start
 ```
 
-Or run a packaged Electron binary if one is available from the Releases page.
+Packaged mode (standalone, no dev server): the installer from the Releases page bundles the built UI and loads it from disk.
+
+To build the installer yourself:
+
+```bash
+cd syspilot
+npm ci && npm run build
+npm ci --prefix electron-app
+npm --prefix electron-app run dist
+```
 
 ## 3. Full native desktop app (all 59 commands)
 
